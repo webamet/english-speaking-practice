@@ -17,6 +17,7 @@ button, input, select { font: inherit; color: inherit; }
 button { cursor: pointer; border: 1px solid var(--line); background: var(--panel); border-radius: 12px; padding: 10px 16px; min-height: 46px; }
 button:hover { border-color: var(--dim); }
 button:disabled { opacity: .5; cursor: default; }
+button.end { background: var(--bad); color: #2b0b05; border-color: var(--bad); font-weight: 700; }
 button.main { background: var(--star); color: var(--star-ink); border-color: var(--star); font-weight: 700; }
 :focus-visible { outline: 3px solid var(--listen); outline-offset: 2px; }
 .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
