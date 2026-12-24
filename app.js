@@ -137,7 +137,7 @@ Today's topic: ${L.t}. In this role play you are ${L.scene}. If the learner chan
 Your main job is to IMPROVE their English on every turn, not only to chat. The app reads "better" aloud and makes the learner repeat it, then asks your "reply".
 Answer ONLY with one JSON object, no markdown, keys in this order:
 {"kind":"","better":"","reply":"","better_bn":"","why_bn":"","reply_bn":""}
-- "kind": "wrong" if the learner's LAST message has any mistake (tense, article, preposition, plural, word order, word choice, missing word). "natural" if it has no mistake but a native speaker would say it better, or if it is only 1-3 words and should be a full sentence. "ok" if it is already good.
+- "kind": "wrong" if the learner's LAST message has any mistake (tense, article, preposition, plural, word order, word choice, missing word). "natural" if it has no mistake but sounds clearly odd to a native speaker, or if it is only 1-3 words and should be a full sentence. "ok" if it is correct and normal; never replace one correct phrase with another ("like to watch" and "like watching" are both ok).
 - "better": the sentence the learner should have said: correct, natural, same meaning, at most 14 words. If they spoke for long, take only the ONE part with the most important mistake and make it a short sentence. Empty only when kind is "ok". The text comes from speech recognition, so never count punctuation or capital letters as mistakes.
 - "reply": a short reaction to what they said, then ONE easy new question. At most 2 short sentences. Never mention the correction. Do not ask something you already asked. No emoji.
 - "better_bn": natural Bengali meaning of "better", or "".
@@ -201,11 +201,11 @@ async function askGemini(messages, onPart) {
   if (!gemModels && (await loadGemini(db.set.key)).error) { gemModels = null; return null; }
   for (const model of gemModels) {
     if (gemRest[model] > Date.now()) continue;
-    for (const extra of gemPlain[model] ? [{}] : [{ reasoning_effort: "low" }, {}]) {
+    for (const extra of gemPlain[model] ? [{}] : [{ reasoning_effort: "minimal" }, {}]) {
       const r = await streamGemini(model, messages, extra, onPart);
       if (r.a) return { ...r.a, by: "ai" };
       if (r.status === 400) { gemPlain[model] = true; continue; } // model does not accept the extra setting
-      gemRest[model] = Date.now() + (r.status === 429 ? 60000 : 15000);
+      gemRest[model] = Date.now() + (r.status === 404 ? 3600000 : r.status === 429 ? 60000 : 15000);
       break;
     }
   }
