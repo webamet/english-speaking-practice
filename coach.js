@@ -40,6 +40,7 @@ window.COMMON = (() => {
   const pastRe = new RegExp(`\\b(i|we|they|he|she|you) (${Object.keys(past).join("|")})\\b`, "gi");
   const odd = { buyed: "bought", goed: "went", eated: "ate", comed: "came", teached: "taught", catched: "caught", runned: "ran", thinked: "thought", speaked: "spoke", sleeped: "slept", maked: "made", taked: "took", writed: "wrote", bringed: "brought" };
   return [
+    [/\b(is|are|am|i'm) not (understand|know|like|want|go|work|come|have|need|agree|think|speak|say|get|give|call|see|pay|reply)\b/gi, (m, b, v) => (/^i'm$/i.test(b) ? "I do" : /^is$/i.test(b) ? "does" : "do") + ` not ${v}`, "verb-এর আগে 'is/am/are not' নয়, 'does not' বা 'do not' হবে।"],
     [new RegExp(`\\b(${Object.keys(odd).join("|")})\\b`, "gi"), (m, v) => odd[v.toLowerCase()], "এই verb-এর past form আলাদা, শেষে 'ed' বসে না।"],
     [/\b(i|we|they|he|she|you) (?:did not|didn't) (went|bought|ate|saw|came|made|got|took|met|did|had)\b/gi, (m, s, v) => `${s} didn't ${base[v.toLowerCase()]}`, "didn't-এর পরে মূল verb বসে।"],
     [pastRe, (m, s, v) => `${s} ${past[v.toLowerCase()]}`, "আগের সময়ের কথা, তাই past tense হবে।", /\b(yesterday|last (night|week|month|year)|(days?|weeks?|months?|years?) ago)\b/i],

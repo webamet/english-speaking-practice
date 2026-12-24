@@ -138,7 +138,7 @@ Your main job is to IMPROVE their English on every turn, not only to chat. The a
 Answer ONLY with one JSON object, no markdown, keys in this order:
 {"kind":"","better":"","reply":"","better_bn":"","why_bn":"","reply_bn":""}
 - "kind": "wrong" if the learner's LAST message has any mistake (tense, article, preposition, plural, word order, word choice, missing word). "natural" if it has no mistake but a native speaker would say it better, or if it is only 1-3 words and should be a full sentence. "ok" if it is already good.
-- "better": the sentence the learner should have said: correct, natural, same meaning, at most 14 words. Empty only when kind is "ok". The text comes from speech recognition, so never count punctuation or capital letters as mistakes.
+- "better": the sentence the learner should have said: correct, natural, same meaning, at most 14 words. If they spoke for long, take only the ONE part with the most important mistake and make it a short sentence. Empty only when kind is "ok". The text comes from speech recognition, so never count punctuation or capital letters as mistakes.
 - "reply": a short reaction to what they said, then ONE easy new question. At most 2 short sentences. Never mention the correction. Do not ask something you already asked. No emoji.
 - "better_bn": natural Bengali meaning of "better", or "".
 - "why_bn": one small tip in very simple Bengali, under 12 words, quoting the English words. Empty when kind is "ok".
@@ -242,6 +242,20 @@ async function check(text) {
   s = s.replace(/\bi\b/g, "I");
   return { better: s[0].toUpperCase() + s.slice(1), why_bn: tips.join(" ") };
 }
+// Long speech is cut into short pieces, so the learner repeats one short sentence, not a whole speech.
+function pieces(text) {
+  const all = text.split(/\s+/), out = []; let cur = [];
+  all.forEach((w, i) => {
+    const cut = /^(and|but|because|so|then|or)$/i.test(w) && cur.length >= 5 && all.length - i >= 4;
+    if (cut || cur.length >= 14) { out.push(cur.join(" ")); cur = cut ? [] : [w]; } else cur.push(w);
+  });
+  if (cur.length) out.push(cur.join(" "));
+  return out;
+}
+async function checkShort(text) {
+  if (words(text).length <= 14) return check(text);
+  return (await Promise.all(pieces(text).slice(0, 6).map(check))).find(Boolean) || null;
+}
 const basicQuestions = L => { const i = LESSONS.indexOf(L); return L.ask.map((q, k) => [q, ...COACH[i][k + 1]]); };
 /* Resolves to { kind, better, better_bn, why_bn, reply, reply_bn, by }. onPart may be called earlier with the finished fields. */
 async function think(chat, text, bengali, onPart) {
@@ -250,7 +264,7 @@ async function think(chat, text, bengali, onPart) {
   if (bengali) return { by: "basic", kind: "ok", reply: "Sorry, I need AI for that. Please try it in English.", reply_bn: "এটার জন্য AI লাগবে। ইংরেজিতে চেষ্টা করুন।" };
   const sample = chat.sample; // sample answer to the question the learner has just answered
   if (!chat.left.length) chat.left = MORE_QUESTIONS.map((q, k) => [q, ...MORE_COACH[k]]).sort(() => Math.random() - .5);
-  const fix = await check(text), [q, bn, next] = chat.left.shift();
+  const fix = await checkShort(text), [q, bn, next] = chat.left.shift();
   chat.sample = next;
   const out = { by: "basic", reply: q, reply_bn: bn };
   if (fix) return { ...out, kind: "wrong", ...fix };
