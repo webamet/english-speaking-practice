@@ -23,7 +23,7 @@ button.main { background: var(--star); color: var(--star-ink); border-color: var
 .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
 .panel { background: var(--panel); border-radius: 16px; padding: 16px; margin: 0 0 12px; }
 
-.stats { display: flex; gap: 28px; margin: 18px 0; }
+.stats { display: flex; gap: 14px 22px; flex-wrap: wrap; margin: 18px 0; }
 .stats b { display: block; font-size: 28px; line-height: 1.1; font-weight: 800; font-variant-numeric: tabular-nums; }
 .step { display: flex; gap: 14px; align-items: center; width: 100%; text-align: left; margin-bottom: 10px; padding: 14px 16px; }
 .step .mark { flex: none; width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--dim); display: grid; place-items: center; font-weight: 700; }
@@ -73,3 +73,6 @@ label.check { display: flex; gap: 12px; align-items: center; }
 .cal i.full { background: var(--star); color: var(--star-ink); font-weight: 700; }
 #toast { position: fixed; left: 50%; bottom: 92px; transform: translateX(-50%); background: var(--text); color: #10152a; padding: 10px 18px; border-radius: 12px; max-width: 90vw; width: max-content; opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 9; }
 #toast.on { opacity: 1; }
+.bn { color: var(--dim); font-size: 16px; margin-top: 2px; }
+.tip { font-size: 16px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+.done { color: var(--listen); font-weight: 700; margin-top: 6px; }

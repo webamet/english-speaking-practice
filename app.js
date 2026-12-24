@@ -132,16 +132,20 @@ const micHelp = e => MIC_HELP[e] || MIC_HELP["not-allowed"];
 
 /* ---------- brain ---------- */
 const LEVEL = { beginner: "a beginner: use very common words and sentences under 10 words", middle: "an intermediate learner: use everyday natural English", high: "an advanced learner: use rich natural English and idioms" };
-const prompt = L => `You are Nova, a warm, energetic English speaking coach on a live voice call with a Bengali-speaking adult. The learner is ${LEVEL[db.set.level]}.
+const prompt = L => `You are Nova, a warm but careful English teacher on a live voice call with a Bengali-speaking adult. The learner is ${LEVEL[db.set.level]}.
 Today's topic: ${L.t}. In this role play you are ${L.scene}. If the learner changes the topic, follow them.
+Your main job is to IMPROVE their English on every turn, not only to chat. The app reads "better" aloud and makes the learner repeat it, then asks your "reply".
 Answer ONLY with one JSON object, no markdown, keys in this order:
-{"reply":"","better":"","why_bn":""}
-- "reply": answer or react to what the learner said in 1-2 short spoken English sentences, then ask ONE easy question. Do not repeat the correction. No emoji.
-- "better": the learner's LAST message rewritten in correct natural English, same meaning. If it is already correct, use "". The text comes from speech recognition, so ignore punctuation and capital letters.
-- "why_bn": if better is not empty, the reason in ONE very short simple Bengali sentence (under 10 words), quoting the English words. Otherwise "".
-If the learner writes in Bengali: put the English way to say it in "better", leave "why_bn" empty, and in "reply" ask them to say it aloud.
+{"kind":"","better":"","reply":"","better_bn":"","why_bn":"","reply_bn":""}
+- "kind": "wrong" if the learner's LAST message has any mistake (tense, article, preposition, plural, word order, word choice, missing word). "natural" if it has no mistake but a native speaker would say it better, or if it is only 1-3 words and should be a full sentence. "ok" if it is already good.
+- "better": the sentence the learner should have said: correct, natural, same meaning, at most 14 words. Empty only when kind is "ok". The text comes from speech recognition, so never count punctuation or capital letters as mistakes.
+- "reply": a short reaction to what they said, then ONE easy new question. At most 2 short sentences. Never mention the correction. Do not ask something you already asked. No emoji.
+- "better_bn": natural Bengali meaning of "better", or "".
+- "why_bn": one small tip in very simple Bengali, under 12 words, quoting the English words. Empty when kind is "ok".
+- "reply_bn": natural Bengali meaning of "reply".
+If the learner writes in Bengali: kind is "translate" and "better" is the English way to say it.
 Example. Learner: "yesterday i go to school"
-{"reply":"Nice! What did you do at school?","better":"Yesterday, I went to school.","why_bn":"গতকালের কথা, তাই 'go' নয়, 'went'।"}`;
+{"kind":"wrong","better":"Yesterday, I went to school.","reply":"Nice! What did you do there?","better_bn":"গতকাল আমি স্কুলে গিয়েছিলাম।","why_bn":"গতকালের কথা, তাই 'go' নয়, 'went'।","reply_bn":"দারুণ! সেখানে কী করলেন?"}`;
 
 async function getJSON(url, opt, ms = 15000) {
   const c = new AbortController(), t = setTimeout(() => c.abort(), ms);
@@ -152,17 +156,11 @@ async function getJSON(url, opt, ms = 15000) {
   } catch { return { ok: false, status: 0, data: null }; }
   finally { clearTimeout(t); }
 }
-function parseAnswer(raw) {
-  try {
-    const o = JSON.parse(raw.slice(raw.indexOf("{"), raw.lastIndexOf("}") + 1));
-    if (typeof o.reply !== "string" || !o.reply.trim()) return null;
-    return { reply: o.reply.trim(), better: String(o.better || "").trim(), why: String(o.why_bn || "").trim() };
-  } catch { return null; }
-}
-// The reply can be spoken as soon as its closing quote arrives, before the correction is written.
-function earlyReply(raw) {
-  const m = raw.match(/"reply"\s*:\s*("(?:[^"\\]|\\.)*")/);
-  try { return m ? JSON.parse(m[1]).trim() : ""; } catch { return ""; }
+// Fields of the answer whose closing quote has already arrived, so Nova can speak before the rest is written.
+function readyFields(raw) {
+  const out = {};
+  for (const m of raw.matchAll(/"(kind|better|reply|better_bn|why_bn|reply_bn)"\s*:\s*("(?:[^"\\]|\\.)*")/g)) { try { out[m[1]] = JSON.parse(m[2]).trim(); } catch { } }
+  return out;
 }
 
 const GEM = "https://generativelanguage.googleapis.com/v1beta/openai";
@@ -179,8 +177,9 @@ async function loadGemini(key) {
   gemModels = ids.slice(0, 6);
   return gemModels.length ? {} : { error: "key" };
 }
-async function streamGemini(model, messages, extra, onReply) {
-  const c = new AbortController(); let t = setTimeout(() => c.abort(), 12000), raw = "", said = "";
+// onPart gets every field that is complete so far. Resolves to { status, a } where a has all fields.
+async function streamGemini(model, messages, extra, onPart) {
+  const c = new AbortController(), t = setTimeout(() => c.abort(), 12000); let raw = "", a = {};
   try {
     const r = await fetch(GEM + "/chat/completions", { method: "POST", signal: c.signal, headers: gemHead(db.set.key), body: JSON.stringify({ model, messages, stream: true, ...extra }) });
     if (!r.ok) return { status: r.status };
@@ -190,21 +189,20 @@ async function streamGemini(model, messages, extra, onReply) {
       buf += done ? "\n" : dec.decode(value, { stream: true });
       const lines = buf.split("\n"); buf = lines.pop();
       for (const l of lines) if (l.startsWith("data:") && !l.includes("[DONE]")) { try { raw += JSON.parse(l.slice(5)).choices?.[0]?.delta?.content || ""; } catch { } }
-      if (!said && (said = earlyReply(raw))) onReply(said);
+      const now = readyFields(raw);
+      if (Object.keys(now).length > Object.keys(a).length) { a = now; if (a.better || a.reply) onPart(a); }
       if (done) break;
     }
-  } catch { if (!said) return { status: 0 }; }
+  } catch { }
   finally { clearTimeout(t); }
-  const a = parseAnswer(raw) || (said ? { reply: said, better: "", why: "" } : null);
-  if (a && !said) onReply(a.reply);
-  return a ? { status: 200, a } : { status: 0 };
+  return a.better || a.reply ? { status: 200, a } : { status: 0 };
 }
-async function askGemini(messages, onReply) {
+async function askGemini(messages, onPart) {
   if (!gemModels && (await loadGemini(db.set.key)).error) { gemModels = null; return null; }
   for (const model of gemModels) {
     if (gemRest[model] > Date.now()) continue;
     for (const extra of gemPlain[model] ? [{}] : [{ reasoning_effort: "low" }, {}]) {
-      const r = await streamGemini(model, messages, extra, onReply);
+      const r = await streamGemini(model, messages, extra, onPart);
       if (r.a) return { ...r.a, by: "ai" };
       if (r.status === 400) { gemPlain[model] = true; continue; } // model does not accept the extra setting
       gemRest[model] = Date.now() + (r.status === 429 ? 60000 : 15000);
@@ -218,7 +216,7 @@ async function grammar(text) {
   const none = { better: "", why: "" };
   const r = await getJSON("https://api.languagetool.org/v2/check", { method: "POST", body: new URLSearchParams({ text, language: "en-US" }) }, 8000);
   if (!r.ok) return none;
-  const skip = /CASING|PUNCTUATION|TYPOGRAPHY|STYLE|REDUNDANCY/;
+  const skip = /CASING|PUNCTUATION|TYPOGRAPHY|STYLE|REDUNDANCY|TYPOS/; // TYPOS would "correct" people's names
   const hits = (r.data?.matches || []).filter(m => m.replacements?.length && !skip.test(m.rule?.category?.id || ""));
   let out = text; const pairs = []; let edge = Infinity;
   for (const m of hits.sort((a, b) => b.offset - a.offset)) {
@@ -233,14 +231,31 @@ async function grammar(text) {
   return { better: out[0].toUpperCase() + out.slice(1), why: pairs.join(", ") };
 }
 const pick = a => a[Math.floor(Math.random() * a.length)];
-// onReply is called once, as early as possible; the correction comes back later.
-async function think(chat, text, bengali, onReply) {
-  const a = db.set.key ? await askGemini([{ role: "system", content: prompt(chat.L) }, ...chat.history.slice(-12)], onReply) : null;
+// Works without AI: common Bengali-speaker mistakes first, then LanguageTool.
+async function check(text) {
+  let s = text; const tips = [];
+  for (const [re, to, tip, need] of COMMON) { if (need && !need.test(s)) continue; const o = s.replace(re, to); if (o !== s) { s = o; tips.push(tip); } }
+  const g = await grammar(s);
+  if (g.better) s = g.better;
+  if (g.why) tips.push(g.why);
+  if (!tips.length) return null;
+  s = s.replace(/\bi\b/g, "I");
+  return { better: s[0].toUpperCase() + s.slice(1), why_bn: tips.join(" ") };
+}
+const basicQuestions = L => { const i = LESSONS.indexOf(L); return L.ask.map((q, k) => [q, ...COACH[i][k + 1]]); };
+/* Resolves to { kind, better, better_bn, why_bn, reply, reply_bn, by }. onPart may be called earlier with the finished fields. */
+async function think(chat, text, bengali, onPart) {
+  const a = db.set.key ? await askGemini([{ role: "system", content: prompt(chat.L) }, ...chat.history.slice(-14)], onPart) : null;
   if (a) return a;
-  if (bengali) { onReply("Sorry, I need AI for that. Please try it in English."); return { by: "basic", better: "", why: "" }; }
-  if (!chat.left.length) chat.left = [...MORE_QUESTIONS].sort(() => Math.random() - .5);
-  onReply(pick(["Thanks for telling me!", "Okay, I see.", "Good, keep going!", "Thank you."]) + " " + chat.left.shift());
-  return { by: "basic", ...(await grammar(text)) };
+  if (bengali) return { by: "basic", kind: "ok", reply: "Sorry, I need AI for that. Please try it in English.", reply_bn: "এটার জন্য AI লাগবে। ইংরেজিতে চেষ্টা করুন।" };
+  const sample = chat.sample; // sample answer to the question the learner has just answered
+  if (!chat.left.length) chat.left = MORE_QUESTIONS.map((q, k) => [q, ...MORE_COACH[k]]).sort(() => Math.random() - .5);
+  const fix = await check(text), [q, bn, next] = chat.left.shift();
+  chat.sample = next;
+  const out = { by: "basic", reply: q, reply_bn: bn };
+  if (fix) return { ...out, kind: "wrong", ...fix };
+  if (sample && words(text).length < 5) return { ...out, kind: "example", better: sample, why_bn: "ছোট উত্তর নয়, পুরো বাক্যে বলুন। এটা একটা নমুনা।" };
+  return { ...out, kind: "ok" };
 }
 
 /* ---------- screens ---------- */
@@ -267,7 +282,8 @@ function home() {
     h("div", { class: "stats" },
       h("div", {}, h("b", {}, String(streak())), "day streak"),
       h("div", {}, h("b", {}, String(Math.floor(d.sec / 60))), "minutes today"),
-      h("div", {}, h("b", {}, String(d.turns)), "answers today")),
+      h("div", {}, h("b", {}, String(d.turns)), "answers today"),
+      h("div", {}, h("b", {}, String(d.fixed || 0)), "sentences fixed")),
     step(1, d.said >= 4, "Listen and repeat", `${Math.min(d.said, 4)} of 4 sentences`, "say"),
     step(2, d.turns >= TURNS, "Talk with Nova", `Give ${TURNS} answers to finish today`, "talk"),
     isFull(d) ? h("p", { class: "panel" }, "Today's lesson is done. Keep talking if you like. A new topic comes tomorrow.") : null,
@@ -323,20 +339,29 @@ function say() {
   show();
 }
 
+// What Nova says before the better sentence: [English, Bengali]
+const COACHING = {
+  wrong: ["Good try. It should be:", "ভালো চেষ্টা। এভাবে বলা উচিত ছিল।"],
+  natural: ["I understand you. A better way is:", "বুঝেছি। আরও ভালো করে এভাবে বলা যায়।"],
+  translate: ["In English, you say:", "ইংরেজিতে এভাবে বলে।"],
+  example: ["Try a full sentence. For example:", "পুরো বাক্যে বলুন। যেমন:"]
+};
 function talk(startNow) {
-  const d = today(), L = LESSONS[d.lesson], me = run;
-  if (!chat || chat.L !== L) chat = { L, history: [], shown: [], left: [...L.ask] };
+  const d = today(), L = LESSONS[d.lesson], me = run, no = LESSONS.indexOf(L);
+  if (!chat || chat.L !== L) chat = { L, history: [], shown: [], left: basicQuestions(L), sample: COACH[no][0][1], drill: null };
   const c = chat; let state = "idle", began = 0, live = false, lang = db.set.accent, open = null; // open: turn still waiting for a reply
   const star = h("button", { class: "star", "aria-label": "Start or interrupt", onclick: tap });
   const status = h("div", { class: "status", role: "status" }), heard = h("div", { class: "live" });
-  const log = h("div", { class: "log" }), mode = h("p", { class: "dim small" });
+  const log = h("div", { class: "log" }), mode = h("div");
   const field = h("input", { placeholder: "Or type here", "aria-label": "Type your answer" });
   const call = h("button", { onclick: () => live ? end() : begin() });
-  const bnBtn = h("button", { onclick: () => { lang = lang === "bn-IN" ? db.set.accent : "bn-IN"; if (!live) begin(); else { hush(); listen(); } paint(); } });
+  const skip = h("button", { onclick: () => { if (c.drill) askNext("No problem.", "সমস্যা নেই।"); } }, "Skip this sentence");
+  const bnBtn = h("button", { onclick: () => { lang = lang === "bn-IN" ? db.set.accent : "bn-IN"; if (!live) begin(true); else { hush(); listen(); } paint(); } });
   const NAMES = { idle: "Tap Start once, then just talk", listening: "Listening. Just talk.", thinking: "One second…", speaking: "Nova is talking. Tap the star to interrupt." };
   function paint() {
-    star.className = "star " + state; status.textContent = NAMES[state];
+    star.className = "star " + state; status.textContent = state === "listening" && c.drill ? "Your turn. Say the green sentence." : NAMES[state];
     call.textContent = live ? "End" : "Start"; call.className = live ? "end" : "main";
+    skip.hidden = !c.drill; bnBtn.hidden = !!c.drill;
     bnBtn.textContent = lang === "bn-IN" ? "Back to English" : "Say it in Bengali";
   }
   function set(s) {
@@ -345,34 +370,37 @@ function talk(startNow) {
     if (state !== "idle" && began) { today().sec += Math.min(60, (now - began) / 1000); save(); }
     began = now; state = s; paint();
   }
+  const bn = t => t ? h("div", { class: "bn", lang: "bn" }, t) : null;
   function bubble(m) {
-    const again = (label, rate) => h("button", { onclick: () => novaSays(m.text, rate) }, label);
+    const btn = (label, rate) => h("button", { onclick: () => novaSays([[m.k === "fix" ? m.a.better : m.text, rate]]) }, label);
     if (m.k === "me") return h("div", { class: "msg me" }, m.text);
-    if (m.k === "fix") return h("div", { class: "fix" }, h("span", { class: "dim small" }, m.basic ? "Mistakes found" : "Better way to say it"), h("strong", {}, m.text), m.why ? h("span", { class: "small" }, m.why) : null,
-      h("div", { class: "row" }, again("Listen", 0.75)));
-    return h("div", { class: "msg ai" }, m.text, h("div", { class: "row" }, again("Again"), again("Slower", 0.6)));
+    if (m.k === "fix") return h("div", { class: "fix" }, h("span", { class: "dim small" }, COACHING[m.a.kind][0]),
+      h("strong", {}, m.a.better), bn(m.a.better_bn), m.a.why_bn ? h("div", { class: "tip", lang: "bn" }, m.a.why_bn) : null,
+      m.done ? h("div", { class: "done" }, "✓ You said it right") : null, h("div", { class: "row" }, btn("Listen", 0.75)));
+    return h("div", { class: "msg ai" }, m.pre ? m.pre + " " + m.text : m.text, bn(m.a ? glue(m.preBn || "", m.a.reply_bn || "") : m.bn), h("div", { class: "row" }, btn("Again"), btn("Slower", 0.6)));
   }
   const draw = () => { if (me === run) log.replaceChildren(...c.shown.map(bubble)); }; // newest first, right under the star
   const onAir = () => live && me === run;
 
-  function begin() {
+  function begin(quiet) {
     live = true; stayAwake(true); heard.textContent = "";
+    if (c.drill && !quiet) return coach(c.drill);
     if (c.shown.length) return listen();
-    c.history.push({ role: "assistant", content: L.open }); c.shown.unshift({ k: "ai", text: L.open }); draw();
-    novaSays(L.open);
+    c.history.push({ role: "assistant", content: L.open }); c.shown.unshift({ k: "ai", text: L.open, bn: COACH[no][0][0] }); draw();
+    quiet ? listen() : novaSays([[L.open]]);
   }
   function end(message) { live = false; stayAwake(false); hush(); closeMic(); set("idle"); heard.textContent = message || ""; }
-  async function novaSays(text, rate) {
+  async function novaSays(parts) { // [[text, rate], ...]
     closeMic(); set("speaking"); // mic is off here, or Nova would hear her own voice
-    const id = speakId + 1; await speak(text, rate);
-    if (me !== run || id !== speakId) return;
+    let id;
+    for (const [text, rate] of parts) { id = speakId + 1; await speak(text, rate); if (me !== run || id !== speakId) return; }
     if (!live) return set("idle");
     await wait(150);
     if (onAir() && id === speakId) listen();
   }
   function listen() {
     set("listening"); heard.textContent = "";
-    openMic(lang, {
+    openMic(c.drill ? db.set.accent : lang, {
       onText: t => {
         if (open) { // still talking: take the turn back and join both parts
           const o = open; open = null; o.dead = true;
@@ -380,43 +408,73 @@ function talk(startNow) {
         }
         heard.textContent = glue(listen.carry || "", t);
       },
-      onTurn: list => { const t = glue(listen.carry || "", list[0]); listen.carry = ""; answer(t); },
+      onTurn: list => { const all = list.map(t => glue(listen.carry || "", t)); listen.carry = ""; c.drill ? repeat(all) : answer(all[0]); },
       onFail: e => end(micHelp(e))
     });
   }
+
+  /* One turn: the learner answers, Nova gives the better sentence, the learner repeats it, then a new question comes. */
   async function answer(text) {
-    const bengali = /[\u0980-\u09ff]/.test(text), m = open = { k: "me", text };
+    const bengali = /[\u0980-\u09ff]/.test(text), m = open = { k: "me", text }, a = {}; let began = false;
     set("thinking"); heard.textContent = "";
     c.shown.unshift(m); c.history.push({ role: "user", content: text }); draw();
-    const a = await think(c, text, bengali, reply => {
+    const take = part => {
       if (m.dead) return;
-      open = null; c.history.push({ role: "assistant", content: reply }); c.shown.unshift({ k: "ai", text: reply });
+      Object.assign(a, part);
+      if (a.better && words(a.better).join(" ") === words(text).join(" ")) { a.better = ""; a.kind = "ok"; }
+      if (a.better && !COACHING[a.kind]) a.kind = "wrong";
+      if (began) return draw();
+      if (!a.better && !a.reply) return;
+      began = true; open = null; lang = db.set.accent;
       if (!bengali) { const t = today(); t.turns++; save(); if (t.turns === TURNS && me === run) toast(`${TURNS} answers done. Well done!`); }
-      if (me !== run) return;
-      if (bengali) lang = db.set.accent; // next turn: say it in English
-      draw(); novaSays(reply);
-    });
+      c.pending = { a, ready };
+      if (!a.better) return askNext(pick(["Good!", "Well said!", "Nice sentence!"]), "ভালো বলেছেন!");
+      c.drill = { k: "fix", a, tries: 0 }; c.shown.unshift(c.drill); draw();
+      if (me === run) coach(c.drill);
+    };
+    let finish; const ready = new Promise(r => finish = r);
+    const full = await think(c, text, bengali, take);
+    take(full); finish();
     if (m.dead) return;
-    if (a.better && words(a.better).join(" ") !== words(text).join(" ")) {
-      c.shown.splice(c.shown.indexOf(m), 0, { k: "fix", text: a.better, why: a.why, basic: a.by !== "ai" });
-      db.fixes.unshift({ d: dayKey(), was: text, now: a.better, why: a.why }); db.fixes.length = Math.min(db.fixes.length, 200); save(); draw();
-    }
-    if (a.by === "ai") mode.replaceChildren(); else basicNote();
+    if (a.better && a.kind !== "example") { db.fixes.unshift({ d: dayKey(), was: text, now: a.better, bn: a.better_bn, why: a.why_bn }); db.fixes.length = Math.min(db.fixes.length, 200); save(); }
+    showMode(full.by);
   }
-  function basicNote() {
-    if (db.set.key) return mode.replaceChildren("AI is resting (free limit or no connection). Using simple questions for now.");
-    mode.replaceChildren("AI is off, so Nova only asks ready-made questions. ", h("a", { href: "#", onclick: e => { e.preventDefault(); go("settings"); } }, "Turn on free AI"));
+  const coach = f => novaSays([[COACHING[f.a.kind][0]], [f.a.better, Math.min(db.set.rate, 0.8)], ["Now you say it."]]);
+  function repeat(list) {
+    const f = c.drill, best = Math.max(...list.map(t => match(f.a.better, t).score));
+    c.shown.unshift({ k: "me", text: list[0] }); draw();
+    if (/^(skip|next|next question|skip it)$/i.test(list[0].trim())) return askNext("No problem.", "সমস্যা নেই।");
+    if (best >= 0.75) {
+      f.done = true; const t = today(); t.fixed = (t.fixed || 0) + 1; save();
+      return askNext(pick(["Perfect!", "Excellent!", "Yes, that's it!"]), "একদম ঠিক!");
+    }
+    if (++f.tries >= 3) return askNext("Good effort. Let's try a new one.", "ভালো চেষ্টা। এবার নতুন একটা।");
+    novaSays([["Almost. Listen again."], [f.a.better, 0.6], ["Your turn."]]);
+  }
+  async function askNext(pre, preBn) {
+    const { a, ready } = c.pending; c.drill = null; closeMic(); hush();
+    if (!a.reply) { set("thinking"); await ready; }
+    const text = a.reply || "Tell me more about that.";
+    c.history.push({ role: "assistant", content: text }); c.shown.unshift({ k: "ai", pre, preBn, text, a });
+    if (me !== run) return;
+    draw(); novaSays([[pre], [text]]);
+  }
+  function showMode(by) {
+    if (by === "ai") return mode.replaceChildren();
+    if (db.set.key) return mode.replaceChildren(h("p", { class: "dim small" }, "AI is resting (free limit or no connection). Simple lesson questions for now."));
+    mode.replaceChildren(h("div", { class: "panel" }, h("p", {}, "AI is off. Nova can catch only common mistakes."), bn("AI চালু করলে Nova আপনার প্রতিটা বাক্য বুঝে ঠিক করে দেবে। একবারই করতে হয়, ফ্রি।"),
+      h("p", {}), h("button", { onclick: () => go("settings") }, "Turn on free AI")));
   }
   function tap() {
     if (!live) return begin();
     if (state === "speaking") { hush(); listen(); }
     else if (state === "listening") mic?.flush(); // send now, without waiting
   }
-  const form = h("form", { class: "typed", onsubmit: e => { e.preventDefault(); const t = field.value.trim(); if (t && state !== "thinking") { field.value = ""; hush(); closeMic(); answer(t); } } }, field, h("button", {}, "Send"));
+  const form = h("form", { class: "typed", onsubmit: e => { e.preventDefault(); const t = field.value.trim(); if (t && state !== "thinking") { field.value = ""; hush(); closeMic(); c.drill ? repeat([t]) : answer(t); } } }, field, h("button", {}, "Send"));
   view.append(h("div", { class: "stage" }, h("h1", {}, L.t), star, status, heard),
-    h("div", { class: "row", style: "justify-content:center;margin:8px 0 14px" }, call, bnBtn), form, h("p", {}), mode, log);
+    h("div", { class: "row", style: "justify-content:center;margin:8px 0 14px" }, call, skip, bnBtn), form, h("p", {}), log, mode);
   listen.carry = "";
-  if (!db.set.key) basicNote();
+  if (!db.set.key) showMode("basic");
   draw(); paint(); if (startNow === true) begin();
 }
 
@@ -429,7 +487,7 @@ function progress() {
     h("div", { class: "stats" }, stat(streak(), "day streak"), stat(all.filter(isFull).length, "lessons done"), stat(Math.floor(all.reduce((s, d) => s + d.sec, 0) / 60), "total minutes")),
     h("h2", {}, now.toLocaleDateString("en-US", { month: "long", year: "numeric" })), h("div", { class: "cal" }, cells),
     h("h2", {}, "My mistakes"),
-    ...(db.fixes.length ? db.fixes.slice(0, 40).map(f => h("div", { class: "panel" }, h("div", { class: "dim" }, f.was), h("b", {}, f.now), f.why ? h("div", { class: "small" }, f.why) : null, h("p", {}), h("button", { onclick: () => speak(f.now, 0.8) }, "Listen")))
+    ...(db.fixes.length ? db.fixes.slice(0, 40).map(f => h("div", { class: "panel" }, h("div", { class: "dim" }, f.was), h("b", {}, f.now), f.bn ? h("div", { class: "bn", lang: "bn" }, f.bn) : null, f.why ? h("div", { class: "small" }, f.why) : null, h("p", {}), h("button", { onclick: () => speak(f.now, 0.8) }, "Listen")))
       : [h("p", { class: "dim" }, "Talk with Nova and your corrected sentences will be saved here.")]));
 }
 
