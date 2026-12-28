@@ -1,0 +1,185 @@
+// Beginner lessons: 30 days, 5 questions each. The learner reads the answer from the screen.
+// Each line: [question, Bengali meaning, answer to say, how it sounds in Bengali letters, Bengali meaning]
+// {name} is replaced by the learner's own name.
+window.BEGINNER = [
+  { t: "Hello", bn: "প্রথম আলাপ", q: [
+    ["Hello! How are you?", "হ্যালো! কেমন আছেন?", "I am fine.", "আই অ্যাম ফাইন", "আমি ভালো আছি।"],
+    ["What is your name?", "আপনার নাম কী?", "My name is {name}.", "মাই নেম ইজ {name}", "আমার নাম {name}।"],
+    ["Nice to meet you!", "আপনার সাথে দেখা হয়ে ভালো লাগল!", "Nice to meet you too.", "নাইস টু মিট ইউ টু", "আমারও ভালো লাগল।"],
+    ["Do you speak Bengali?", "আপনি কি বাংলা বলেন?", "Yes, I speak Bengali.", "ইয়েস, আই স্পিক বেঙ্গলি", "হ্যাঁ, আমি বাংলা বলি।"],
+    ["Do you want to learn English?", "আপনি কি ইংরেজি শিখতে চান?", "Yes, I want to learn English.", "ইয়েস, আই ওয়ান্ট টু লার্ন ইংলিশ", "হ্যাঁ, আমি ইংরেজি শিখতে চাই।"]] },
+  { t: "About me", bn: "আমার কথা", q: [
+    ["Where do you live?", "আপনি কোথায় থাকেন?", "I live in a small house.", "আই লিভ ইন আ স্মল হাউস", "আমি একটা ছোট বাড়িতে থাকি।"],
+    ["Do you live with your family?", "আপনি কি পরিবারের সাথে থাকেন?", "Yes, I live with my family.", "ইয়েস, আই লিভ উইথ মাই ফ্যামিলি", "হ্যাঁ, আমি পরিবারের সাথে থাকি।"],
+    ["Do you work?", "আপনি কি কাজ করেন?", "Yes, I work every day.", "ইয়েস, আই ওয়ার্ক এভরি ডে", "হ্যাঁ, আমি রোজ কাজ করি।"],
+    ["Are you busy?", "আপনি কি ব্যস্ত?", "Yes, I am a little busy.", "ইয়েস, আই অ্যাম আ লিটল বিজি", "হ্যাঁ, আমি একটু ব্যস্ত।"],
+    ["Are you happy today?", "আজ আপনি কি খুশি?", "Yes, I am very happy.", "ইয়েস, আই অ্যাম ভেরি হ্যাপি", "হ্যাঁ, আমি খুব খুশি।"]] },
+  { t: "My family", bn: "আমার পরিবার", q: [
+    ["Do you have a big family?", "আপনার পরিবার কি বড়?", "No, I have a small family.", "নো, আই হ্যাভ আ স্মল ফ্যামিলি", "না, আমার পরিবার ছোট।"],
+    ["How many people are there?", "কতজন মানুষ আছেন?", "There are four people.", "দেয়ার আর ফোর পিপল", "চারজন মানুষ আছে।"],
+    ["Who cooks at home?", "বাড়িতে কে রান্না করে?", "My mother cooks at home.", "মাই মাদার কুকস অ্যাট হোম", "আমার মা বাড়িতে রান্না করেন।"],
+    ["Do you eat together?", "আপনারা কি একসাথে খান?", "Yes, we eat together.", "ইয়েস, উই ইট টুগেদার", "হ্যাঁ, আমরা একসাথে খাই।"],
+    ["Do you love your family?", "আপনি কি পরিবারকে ভালোবাসেন?", "Yes, I love my family.", "ইয়েস, আই লাভ মাই ফ্যামিলি", "হ্যাঁ, আমি পরিবারকে ভালোবাসি।"]] },
+  { t: "Morning", bn: "সকালবেলা", q: [
+    ["When do you wake up?", "আপনি কখন ওঠেন?", "I wake up at seven.", "আই ওয়েক আপ অ্যাট সেভেন", "আমি সাতটায় উঠি।"],
+    ["What do you do first?", "প্রথমে কী করেন?", "I brush my teeth.", "আই ব্রাশ মাই টিথ", "আমি দাঁত মাজি।"],
+    ["Do you drink tea?", "আপনি কি চা খান?", "Yes, I drink tea.", "ইয়েস, আই ড্রিঙ্ক টি", "হ্যাঁ, আমি চা খাই।"],
+    ["What do you eat?", "আপনি কী খান?", "I eat bread and egg.", "আই ইট ব্রেড অ্যান্ড এগ", "আমি রুটি আর ডিম খাই।"],
+    ["Do you go out in the morning?", "সকালে কি বাইরে যান?", "Yes, I go to work.", "ইয়েস, আই গো টু ওয়ার্ক", "হ্যাঁ, আমি কাজে যাই।"]] },
+  { t: "Food", bn: "খাবার", q: [
+    ["Are you hungry?", "আপনার কি খিদে পেয়েছে?", "Yes, I am hungry.", "ইয়েস, আই অ্যাম হাংরি", "হ্যাঁ, আমার খিদে পেয়েছে।"],
+    ["What do you want to eat?", "কী খেতে চান?", "I want rice and fish.", "আই ওয়ান্ট রাইস অ্যান্ড ফিশ", "আমি ভাত আর মাছ চাই।"],
+    ["Do you like sweets?", "মিষ্টি ভালো লাগে?", "Yes, I like sweets very much.", "ইয়েস, আই লাইক সুইটস ভেরি মাচ", "হ্যাঁ, মিষ্টি আমার খুব ভালো লাগে।"],
+    ["Do you want some water?", "একটু পানি খাবেন?", "Yes, please give me some water.", "ইয়েস, প্লিজ গিভ মি সাম ওয়াটার", "হ্যাঁ, আমাকে একটু পানি দিন।"],
+    ["How is the food?", "খাবার কেমন?", "The food is very good.", "দ্য ফুড ইজ ভেরি গুড", "খাবার খুব ভালো।"]] },
+  { t: "At the shop", bn: "দোকানে", q: [
+    ["What do you want?", "আপনার কী চাই?", "I want one kilo of rice.", "আই ওয়ান্ট ওয়ান কিলো অফ রাইস", "আমার এক কেজি চাল চাই।"],
+    ["Do you want anything else?", "আর কিছু চাই?", "How much is this?", "হাউ মাচ ইজ দিস", "এটার দাম কত?"],
+    ["It is fifty rupees.", "এটা পঞ্চাশ টাকা।", "Please make it less.", "প্লিজ মেক ইট লেস", "একটু কম করুন।"],
+    ["Okay, forty rupees.", "ঠিক আছে, চল্লিশ টাকা।", "Okay, I will take it.", "ওকে, আই উইল টেক ইট", "ঠিক আছে, আমি এটা নেব।"],
+    ["Do you need a bag?", "ব্যাগ লাগবে?", "No, I have a bag.", "নো, আই হ্যাভ আ ব্যাগ", "না, আমার ব্যাগ আছে।"]] },
+  { t: "My work", bn: "আমার কাজ", q: [
+    ["Where do you work?", "আপনি কোথায় কাজ করেন?", "I work in an office.", "আই ওয়ার্ক ইন অ্যান অফিস", "আমি একটা অফিসে কাজ করি।"],
+    ["When do you start?", "কখন শুরু করেন?", "I start at ten.", "আই স্টার্ট অ্যাট টেন", "আমি দশটায় শুরু করি।"],
+    ["Do you like your work?", "কাজ ভালো লাগে?", "Yes, I like my work.", "ইয়েস, আই লাইক মাই ওয়ার্ক", "হ্যাঁ, আমার কাজ ভালো লাগে।"],
+    ["Is your work hard?", "কাজ কি কঠিন?", "Sometimes it is hard.", "সামটাইমস ইট ইজ হার্ড", "মাঝে মাঝে কঠিন হয়।"],
+    ["When do you go home?", "কখন বাড়ি যান?", "I go home at seven.", "আই গো হোম অ্যাট সেভেন", "আমি সাতটায় বাড়ি যাই।"]] },
+  { t: "Likes", bn: "ভালো লাগা", q: [
+    ["What do you like?", "আপনার কী ভালো লাগে?", "I like music.", "আই লাইক মিউজিক", "আমার গান ভালো লাগে।"],
+    ["Do you like cricket?", "ক্রিকেট ভালো লাগে?", "Yes, I like cricket.", "ইয়েস, আই লাইক ক্রিকেট", "হ্যাঁ, ক্রিকেট ভালো লাগে।"],
+    ["Do you like cold weather?", "ঠান্ডা আবহাওয়া ভালো লাগে?", "No, I do not like it.", "নো, আই ডু নট লাইক ইট", "না, আমার ভালো লাগে না।"],
+    ["What colour do you like?", "কোন রং ভালো লাগে?", "I like blue.", "আই লাইক ব্লু", "আমার নীল ভালো লাগে।"],
+    ["Do you like to travel?", "ঘুরতে ভালো লাগে?", "Yes, I like to travel.", "ইয়েস, আই লাইক টু ট্র্যাভেল", "হ্যাঁ, ঘুরতে ভালো লাগে।"]] },
+  { t: "Asking for help", bn: "সাহায্য চাওয়া", q: [
+    ["Can I help you?", "সাহায্য করতে পারি?", "Yes, please help me.", "ইয়েস, প্লিজ হেল্প মি", "হ্যাঁ, আমাকে সাহায্য করুন।"],
+    ["Do you understand?", "আপনি কি বুঝেছেন?", "No, I do not understand.", "নো, আই ডু নট আন্ডারস্ট্যান্ড", "না, আমি বুঝিনি।"],
+    ["Should I say it again?", "আবার বলব?", "Yes, please say it again.", "ইয়েস, প্লিজ সে ইট অ্যাগেন", "হ্যাঁ, আবার বলুন।"],
+    ["Am I speaking fast?", "আমি কি তাড়াতাড়ি বলছি?", "Yes, please speak slowly.", "ইয়েস, প্লিজ স্পিক স্লোলি", "হ্যাঁ, আস্তে বলুন।"],
+    ["Is it okay now?", "এখন ঠিক আছে?", "Yes, now I understand.", "ইয়েস, নাও আই আন্ডারস্ট্যান্ড", "হ্যাঁ, এখন বুঝেছি।"]] },
+  { t: "On the phone", bn: "ফোনে", q: [
+    ["Hello, who is this?", "হ্যালো, কে বলছেন?", "Hello, this is {name}.", "হ্যালো, দিস ইজ {name}", "হ্যালো, আমি {name} বলছি।"],
+    ["Can you hear me?", "আমার কথা শুনতে পাচ্ছেন?", "Yes, I can hear you.", "ইয়েস, আই ক্যান হিয়ার ইউ", "হ্যাঁ, শুনতে পাচ্ছি।"],
+    ["Are you free now?", "এখন কি ফ্রি আছেন?", "Sorry, I am busy now.", "সরি, আই অ্যাম বিজি নাও", "দুঃখিত, এখন আমি ব্যস্ত।"],
+    ["When can we talk?", "কখন কথা বলা যাবে?", "I will call you later.", "আই উইল কল ইউ লেটার", "আমি পরে ফোন করব।"],
+    ["Okay, thank you. Bye!", "ঠিক আছে, ধন্যবাদ। বাই!", "Thank you. Goodbye.", "থ্যাঙ্ক ইউ, গুডবাই", "ধন্যবাদ। বিদায়।"]] },
+  { t: "Time", bn: "সময়", q: [
+    ["What time is it?", "এখন কয়টা বাজে?", "It is nine o'clock.", "ইট ইজ নাইন ও ক্লক", "এখন নয়টা বাজে।"],
+    ["What day is it today?", "আজ কী বার?", "Today is Monday.", "টুডে ইজ মানডে", "আজ সোমবার।"],
+    ["Are you late?", "আপনার কি দেরি হয়েছে?", "Yes, sorry, I am late.", "ইয়েস, সরি, আই অ্যাম লেট", "হ্যাঁ, দুঃখিত, দেরি হয়েছে।"],
+    ["When is the meeting?", "মিটিং কখন?", "The meeting is at five.", "দ্য মিটিং ইজ অ্যাট ফাইভ", "মিটিং পাঁচটায়।"],
+    ["Can you wait?", "একটু অপেক্ষা করতে পারবেন?", "Yes, I can wait.", "ইয়েস, আই ক্যান ওয়েট", "হ্যাঁ, অপেক্ষা করতে পারব।"]] },
+  { t: "On the road", bn: "রাস্তায়", q: [
+    ["Where are you going?", "কোথায় যাচ্ছেন?", "I am going to the station.", "আই অ্যাম গোয়িং টু দ্য স্টেশন", "আমি স্টেশনে যাচ্ছি।"],
+    ["Do you know the way?", "রাস্তা চেনেন?", "No, where is the station?", "নো, হোয়ের ইজ দ্য স্টেশন", "না, স্টেশনটা কোথায়?"],
+    ["Go straight, then turn left.", "সোজা যান, তারপর বাঁয়ে ঘুরুন।", "Is it far from here?", "ইজ ইট ফার ফ্রম হিয়ার", "এখান থেকে কি দূরে?"],
+    ["No, it is very near.", "না, খুব কাছে।", "Okay, I will walk.", "ওকে, আই উইল ওয়াক", "ঠিক আছে, আমি হেঁটে যাব।"],
+    ["Have a good day!", "দিনটা ভালো কাটুক!", "Thank you for your help.", "থ্যাঙ্ক ইউ ফর ইয়োর হেল্প", "সাহায্যের জন্য ধন্যবাদ।"]] },
+  { t: "Weather", bn: "আবহাওয়া", q: [
+    ["How is the weather today?", "আজ আবহাওয়া কেমন?", "It is very hot today.", "ইট ইজ ভেরি হট টুডে", "আজ খুব গরম।"],
+    ["Is it raining?", "বৃষ্টি হচ্ছে?", "No, it is not raining.", "নো, ইট ইজ নট রেইনিং", "না, বৃষ্টি হচ্ছে না।"],
+    ["Do you have an umbrella?", "ছাতা আছে?", "Yes, I have an umbrella.", "ইয়েস, আই হ্যাভ অ্যান আমব্রেলা", "হ্যাঁ, আমার ছাতা আছে।"],
+    ["Do you like rain?", "বৃষ্টি ভালো লাগে?", "Yes, I like rain.", "ইয়েস, আই লাইক রেইন", "হ্যাঁ, বৃষ্টি ভালো লাগে।"],
+    ["Are you feeling cold?", "আপনার কি ঠান্ডা লাগছে?", "No, I am okay.", "নো, আই অ্যাম ওকে", "না, আমি ঠিক আছি।"]] },
+  { t: "At the doctor", bn: "ডাক্তারের কাছে", q: [
+    ["What is the problem?", "কী সমস্যা?", "I have a fever.", "আই হ্যাভ আ ফিভার", "আমার জ্বর।"],
+    ["Do you have a headache?", "মাথা ব্যথা আছে?", "Yes, I have a headache.", "ইয়েস, আই হ্যাভ আ হেডেক", "হ্যাঁ, মাথা ব্যথা আছে।"],
+    ["When did it start?", "কখন শুরু হয়েছে?", "It started yesterday.", "ইট স্টার্টেড ইয়েস্টারডে", "গতকাল শুরু হয়েছে।"],
+    ["Did you take medicine?", "ওষুধ খেয়েছেন?", "No, I did not.", "নো, আই ডিড নট", "না, খাইনি।"],
+    ["Take this and rest.", "এটা খান আর বিশ্রাম নিন।", "Thank you, doctor.", "থ্যাঙ্ক ইউ, ডক্টর", "ধন্যবাদ, ডাক্তার।"]] },
+  { t: "My home", bn: "আমার বাড়ি", q: [
+    ["Is your house big?", "আপনার বাড়ি কি বড়?", "No, my house is small.", "নো, মাই হাউস ইজ স্মল", "না, আমার বাড়ি ছোট।"],
+    ["How many rooms are there?", "কয়টা ঘর আছে?", "There are two rooms.", "দেয়ার আর টু রুমস", "দুটো ঘর আছে।"],
+    ["Is it near the market?", "বাজারের কাছে?", "Yes, it is near the market.", "ইয়েস, ইট ইজ নিয়ার দ্য মার্কেট", "হ্যাঁ, বাজারের কাছে।"],
+    ["Who cleans the house?", "ঘর কে পরিষ্কার করে?", "We clean it together.", "উই ক্লিন ইট টুগেদার", "আমরা একসাথে পরিষ্কার করি।"],
+    ["Do you like your home?", "বাড়িটা ভালো লাগে?", "Yes, I love my home.", "ইয়েস, আই লাভ মাই হোম", "হ্যাঁ, বাড়িটা খুব ভালোবাসি।"]] },
+  { t: "Yesterday", bn: "গতকাল", q: [
+    ["Where did you go yesterday?", "কাল কোথায় গিয়েছিলেন?", "I went to the market.", "আই ওয়েন্ট টু দ্য মার্কেট", "আমি বাজারে গিয়েছিলাম।"],
+    ["What did you buy?", "কী কিনলেন?", "I bought some fish.", "আই বট সাম ফিশ", "আমি কিছু মাছ কিনেছিলাম।"],
+    ["Who did you go with?", "কার সাথে গিয়েছিলেন?", "I went with my friend.", "আই ওয়েন্ট উইথ মাই ফ্রেন্ড", "বন্ধুর সাথে গিয়েছিলাম।"],
+    ["Did you watch TV?", "টিভি দেখেছিলেন?", "Yes, I watched cricket.", "ইয়েস, আই ওয়াচড ক্রিকেট", "হ্যাঁ, ক্রিকেট দেখেছিলাম।"],
+    ["Did you sleep well?", "ভালো ঘুম হয়েছিল?", "Yes, I slept well.", "ইয়েস, আই স্লেপ্ট ওয়েল", "হ্যাঁ, ভালো ঘুম হয়েছিল।"]] },
+  { t: "Tomorrow", bn: "আগামীকাল", q: [
+    ["What will you do tomorrow?", "কাল কী করবেন?", "I will go to work.", "আই উইল গো টু ওয়ার্ক", "আমি কাজে যাব।"],
+    ["When will you come back?", "কখন ফিরবেন?", "I will come back at eight.", "আই উইল কাম ব্যাক অ্যাট এইট", "আমি আটটায় ফিরব।"],
+    ["Will you call me?", "আমাকে ফোন করবেন?", "Yes, I will call you.", "ইয়েস, আই উইল কল ইউ", "হ্যাঁ, ফোন করব।"],
+    ["Will you be free on Sunday?", "রবিবার ফ্রি থাকবেন?", "Yes, I will be free.", "ইয়েস, আই উইল বি ফ্রি", "হ্যাঁ, ফ্রি থাকব।"],
+    ["Let us meet on Sunday.", "চলুন রবিবার দেখা করি।", "Okay, see you on Sunday.", "ওকে, সি ইউ অন সানডে", "ঠিক আছে, রবিবার দেখা হবে।"]] },
+  { t: "Friends", bn: "বন্ধু", q: [
+    ["Do you have a best friend?", "আপনার সেরা বন্ধু আছে?", "Yes, I have a best friend.", "ইয়েস, আই হ্যাভ আ বেস্ট ফ্রেন্ড", "হ্যাঁ, আমার সেরা বন্ধু আছে।"],
+    ["Is your friend kind?", "বন্ধু কি দয়ালু?", "Yes, my friend is very kind.", "ইয়েস, মাই ফ্রেন্ড ইজ ভেরি কাইন্ড", "হ্যাঁ, আমার বন্ধু খুব দয়ালু।"],
+    ["What do you do together?", "একসাথে কী করেন?", "We drink tea and talk.", "উই ড্রিঙ্ক টি অ্যান্ড টক", "আমরা চা খাই আর গল্প করি।"],
+    ["Do you meet every day?", "রোজ দেখা হয়?", "No, we meet on Sunday.", "নো, উই মিট অন সানডে", "না, রবিবার দেখা হয়।"],
+    ["Do you help each other?", "একে অপরকে সাহায্য করেন?", "Yes, we always help each other.", "ইয়েস, উই অলওয়েজ হেল্প ইচ আদার", "হ্যাঁ, সবসময় সাহায্য করি।"]] },
+  { t: "At a restaurant", bn: "রেস্তোরাঁয়", q: [
+    ["Welcome! How many people?", "স্বাগতম! কতজন?", "We are two people.", "উই আর টু পিপল", "আমরা দুজন।"],
+    ["What would you like?", "কী নেবেন?", "I would like chicken and rice.", "আই উড লাইক চিকেন অ্যান্ড রাইস", "আমি মুরগি আর ভাত নেব।"],
+    ["Do you want it spicy?", "ঝাল চান?", "No, less spicy, please.", "নো, লেস স্পাইসি, প্লিজ", "না, ঝাল কম দিন।"],
+    ["Would you like tea?", "চা নেবেন?", "Yes, one cup of tea.", "ইয়েস, ওয়ান কাপ অফ টি", "হ্যাঁ, এক কাপ চা।"],
+    ["Anything else?", "আর কিছু?", "No, please bring the bill.", "নো, প্লিজ ব্রিং দ্য বিল", "না, বিলটা আনুন।"]] },
+  { t: "On the train", bn: "ট্রেনে", q: [
+    ["Is this seat free?", "সিটটা কি খালি?", "Yes, please sit down.", "ইয়েস, প্লিজ সিট ডাউন", "হ্যাঁ, বসুন।"],
+    ["Where are you going?", "কোথায় যাচ্ছেন?", "I am going home.", "আই অ্যাম গোয়িং হোম", "আমি বাড়ি যাচ্ছি।"],
+    ["Do you have a ticket?", "টিকিট আছে?", "Yes, here is my ticket.", "ইয়েস, হিয়ার ইজ মাই টিকিট", "হ্যাঁ, এই যে আমার টিকিট।"],
+    ["Is the train late?", "ট্রেন কি দেরি করছে?", "Yes, it is ten minutes late.", "ইয়েস, ইট ইজ টেন মিনিটস লেট", "হ্যাঁ, দশ মিনিট দেরি।"],
+    ["Is this your station?", "এটা কি আপনার স্টেশন?", "No, the next one is mine.", "নো, দ্য নেক্সট ওয়ান ইজ মাইন", "না, পরেরটা আমার।"]] },
+  { t: "Feelings", bn: "মনের কথা", q: [
+    ["How do you feel today?", "আজ কেমন লাগছে?", "I feel good today.", "আই ফিল গুড টুডে", "আজ ভালো লাগছে।"],
+    ["Are you tired?", "আপনি কি ক্লান্ত?", "Yes, I am a little tired.", "ইয়েস, আই অ্যাম আ লিটল টায়ার্ড", "হ্যাঁ, একটু ক্লান্ত।"],
+    ["Why are you tired?", "কেন ক্লান্ত?", "Because I worked a lot.", "বিকজ আই ওয়ার্কড আ লট", "কারণ অনেক কাজ করেছি।"],
+    ["Are you angry with me?", "আমার উপর রাগ করেছেন?", "No, I am not angry.", "নো, আই অ্যাম নট অ্যাংরি", "না, আমি রাগ করিনি।"],
+    ["Do not worry.", "চিন্তা করবেন না।", "Thank you, I feel better now.", "থ্যাঙ্ক ইউ, আই ফিল বেটার নাও", "ধন্যবাদ, এখন ভালো লাগছে।"]] },
+  { t: "Money", bn: "টাকা", q: [
+    ["Do you have money?", "টাকা আছে?", "Yes, I have some money.", "ইয়েস, আই হ্যাভ সাম মানি", "হ্যাঁ, কিছু টাকা আছে।"],
+    ["Is this phone costly?", "ফোনটা কি দামি?", "Yes, it is very costly.", "ইয়েস, ইট ইজ ভেরি কস্টলি", "হ্যাঁ, খুব দামি।"],
+    ["Do you want to buy it?", "এটা কিনতে চান?", "No, it is too much.", "নো, ইট ইজ টু মাচ", "না, দাম অনেক বেশি।"],
+    ["Can I pay later?", "পরে দাম দিতে পারি?", "Sorry, please pay now.", "সরি, প্লিজ পে নাও", "দুঃখিত, এখনই দিন।"],
+    ["Do you save money?", "টাকা জমান?", "Yes, I save every month.", "ইয়েস, আই সেভ এভরি মান্থ", "হ্যাঁ, প্রতি মাসে জমাই।"]] },
+  { t: "My phone", bn: "আমার ফোন", q: [
+    ["Is this your phone?", "এটা কি আপনার ফোন?", "Yes, this is my phone.", "ইয়েস, দিস ইজ মাই ফোন", "হ্যাঁ, এটা আমার ফোন।"],
+    ["Is it new?", "এটা কি নতুন?", "No, it is old.", "নো, ইট ইজ ওল্ড", "না, এটা পুরোনো।"],
+    ["What do you do on your phone?", "ফোনে কী করেন?", "I watch videos on my phone.", "আই ওয়াচ ভিডিওস অন মাই ফোন", "আমি ফোনে ভিডিও দেখি।"],
+    ["Is the internet slow?", "ইন্টারনেট কি ধীর?", "Yes, it is very slow.", "ইয়েস, ইট ইজ ভেরি স্লো", "হ্যাঁ, খুব ধীর।"],
+    ["Please send me the photo.", "ছবিটা আমাকে পাঠান।", "Okay, I will send it now.", "ওকে, আই উইল সেন্ড ইট নাও", "ঠিক আছে, এখনই পাঠাচ্ছি।"]] },
+  { t: "Guests", bn: "অতিথি এলে", q: [
+    ["Hello! May I come in?", "হ্যালো! ভেতরে আসতে পারি?", "Yes, please come in.", "ইয়েস, প্লিজ কাম ইন", "হ্যাঁ, ভেতরে আসুন।"],
+    ["How is your family?", "আপনার পরিবার কেমন আছে?", "Everyone is fine.", "এভরিওয়ান ইজ ফাইন", "সবাই ভালো আছে।"],
+    ["Your home is beautiful.", "আপনার বাড়ি খুব সুন্দর।", "Thank you very much.", "থ্যাঙ্ক ইউ ভেরি মাচ", "অনেক ধন্যবাদ।"],
+    ["Can I have some tea?", "একটু চা পাওয়া যাবে?", "Yes, I will make tea.", "ইয়েস, আই উইল মেক টি", "হ্যাঁ, আমি চা বানাচ্ছি।"],
+    ["I have to go now.", "আমাকে এখন যেতে হবে।", "Please come again.", "প্লিজ কাম অ্যাগেন", "আবার আসবেন।"]] },
+  { t: "Talking to a client", bn: "ক্লায়েন্টের সাথে", q: [
+    ["Hello, can you help me?", "হ্যালো, সাহায্য করতে পারবেন?", "Yes, how can I help you?", "ইয়েস, হাউ ক্যান আই হেল্প ইউ", "হ্যাঁ, কীভাবে সাহায্য করব?"],
+    ["I need a website.", "আমার একটা ওয়েবসাইট দরকার।", "Okay, we can make it.", "ওকে, উই ক্যান মেক ইট", "ঠিক আছে, আমরা বানাতে পারি।"],
+    ["How many days will it take?", "কতদিন লাগবে?", "It will take ten days.", "ইট উইল টেক টেন ডেজ", "দশ দিন লাগবে।"],
+    ["What is the price?", "দাম কত?", "I will send you the price.", "আই উইল সেন্ড ইউ দ্য প্রাইস", "আমি দামটা পাঠিয়ে দেব।"],
+    ["Great, thank you!", "দারুণ, ধন্যবাদ!", "You are welcome.", "ইউ আর ওয়েলকাম", "আপনাকে স্বাগতম।"]] },
+  { t: "Can and cannot", bn: "পারি আর পারি না", q: [
+    ["Can you cook?", "রান্না করতে পারেন?", "Yes, I can cook a little.", "ইয়েস, আই ক্যান কুক আ লিটল", "হ্যাঁ, একটু পারি।"],
+    ["Can you swim?", "সাঁতার পারেন?", "No, I cannot swim.", "নো, আই ক্যানট সুইম", "না, সাঁতার পারি না।"],
+    ["Can you ride a bike?", "সাইকেল চালাতে পারেন?", "Yes, I can ride a bike.", "ইয়েস, আই ক্যান রাইড আ বাইক", "হ্যাঁ, সাইকেল চালাতে পারি।"],
+    ["Can you read English?", "ইংরেজি পড়তে পারেন?", "Yes, I can read English.", "ইয়েস, আই ক্যান রিড ইংলিশ", "হ্যাঁ, ইংরেজি পড়তে পারি।"],
+    ["Can you speak English?", "ইংরেজি বলতে পারেন?", "Yes, I am learning.", "ইয়েস, আই অ্যাম লার্নিং", "হ্যাঁ, আমি শিখছি।"]] },
+  { t: "Travel", bn: "বেড়াতে যাওয়া", q: [
+    ["Do you like the sea?", "সমুদ্র ভালো লাগে?", "Yes, I love the sea.", "ইয়েস, আই লাভ দ্য সি", "হ্যাঁ, সমুদ্র খুব ভালোবাসি।"],
+    ["Where did you go last year?", "গত বছর কোথায় গিয়েছিলেন?", "I went to the sea.", "আই ওয়েন্ট টু দ্য সি", "আমি সমুদ্রে গিয়েছিলাম।"],
+    ["How was it?", "কেমন ছিল?", "It was very beautiful.", "ইট ওয়াজ ভেরি বিউটিফুল", "খুব সুন্দর ছিল।"],
+    ["How many days did you stay?", "কতদিন ছিলেন?", "We stayed for three days.", "উই স্টেড ফর থ্রি ডেজ", "আমরা তিন দিন ছিলাম।"],
+    ["Do you want to go again?", "আবার যেতে চান?", "Yes, I want to go again.", "ইয়েস, আই ওয়ান্ট টু গো অ্যাগেন", "হ্যাঁ, আবার যেতে চাই।"]] },
+  { t: "Why and because", bn: "কেন আর কারণ", q: [
+    ["Why do you learn English?", "কেন ইংরেজি শিখছেন?", "Because I need it for work.", "বিকজ আই নিড ইট ফর ওয়ার্ক", "কারণ কাজের জন্য দরকার।"],
+    ["Why do you like tea?", "চা কেন ভালো লাগে?", "Because it tastes good.", "বিকজ ইট টেস্টস গুড", "কারণ খেতে ভালো।"],
+    ["Why are you late?", "দেরি কেন হলো?", "Because the bus was late.", "বিকজ দ্য বাস ওয়াজ লেট", "কারণ বাস দেরি করেছে।"],
+    ["Why are you happy?", "আপনি খুশি কেন?", "Because today is a holiday.", "বিকজ টুডে ইজ আ হলিডে", "কারণ আজ ছুটি।"],
+    ["Why do you wake up early?", "তাড়াতাড়ি ওঠেন কেন?", "Because I have a lot of work.", "বিকজ আই হ্যাভ আ লট অফ ওয়ার্ক", "কারণ অনেক কাজ আছে।"]] },
+  { t: "My dream", bn: "আমার স্বপ্ন", q: [
+    ["What do you want to do?", "কী করতে চান?", "I want to speak good English.", "আই ওয়ান্ট টু স্পিক গুড ইংলিশ", "আমি ভালো ইংরেজি বলতে চাই।"],
+    ["Do you practise every day?", "রোজ অনুশীলন করেন?", "Yes, I practise every day.", "ইয়েস, আই প্র্যাকটিস এভরি ডে", "হ্যাঁ, রোজ করি।"],
+    ["Is English hard?", "ইংরেজি কি কঠিন?", "It is hard, but I will try.", "ইট ইজ হার্ড, বাট আই উইল ট্রাই", "কঠিন, কিন্তু আমি চেষ্টা করব।"],
+    ["Are you afraid to speak?", "বলতে ভয় লাগে?", "No, I am not afraid now.", "নো, আই অ্যাম নট অ্যাফ্রেড নাও", "না, এখন আর ভয় লাগে না।"],
+    ["Will you give up?", "হাল ছেড়ে দেবেন?", "No, I will never give up.", "নো, আই উইল নেভার গিভ আপ", "না, কখনো হাল ছাড়ব না।"]] },
+  { t: "Tell me about you", bn: "এবার সব একসাথে", q: [
+    ["Please tell me your name and work.", "আপনার নাম আর কাজ বলুন।", "I am {name} and I work in an office.", "আই অ্যাম {name} অ্যান্ড আই ওয়ার্ক ইন অ্যান অফিস", "আমি {name}, একটা অফিসে কাজ করি।"],
+    ["Tell me about your family.", "পরিবারের কথা বলুন।", "I have a small and happy family.", "আই হ্যাভ আ স্মল অ্যান্ড হ্যাপি ফ্যামিলি", "আমার ছোট সুখী পরিবার।"],
+    ["What do you do in the evening?", "সন্ধ্যায় কী করেন?", "I drink tea and watch TV.", "আই ড্রিঙ্ক টি অ্যান্ড ওয়াচ টিভি", "আমি চা খাই আর টিভি দেখি।"],
+    ["What did you learn this month?", "এই মাসে কী শিখলেন?", "I learned to speak simple English.", "আই লার্নড টু স্পিক সিম্পল ইংলিশ", "আমি সহজ ইংরেজি বলতে শিখেছি।"],
+    ["Are you ready for the next step?", "পরের ধাপের জন্য তৈরি?", "Yes, I am ready.", "ইয়েস, আই অ্যাম রেডি", "হ্যাঁ, আমি তৈরি।"]] }
+];

@@ -76,3 +76,20 @@ label.check { display: flex; gap: 12px; align-items: center; }
 .bn { color: var(--dim); font-size: 16px; margin-top: 2px; }
 .tip { font-size: 16px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
 .done { color: var(--listen); font-weight: 700; margin-top: 6px; }
+/* Beginner */
+.days { display: flex; gap: 8px; overflow-x: auto; padding: 4px 2px 12px; margin-bottom: 10px; scrollbar-width: thin; }
+.days button { flex: none; min-height: 40px; padding: 6px 14px; color: var(--dim); }
+.days button.done { color: var(--listen); }
+.days button.on { background: var(--star); border-color: var(--star); color: var(--star-ink); font-weight: 700; }
+.big { width: 100%; font-size: 20px; min-height: 56px; }
+.ask, .say { max-width: none; margin-bottom: 12px; }
+.ask strong { display: block; font-size: 21px; line-height: 1.35; }
+.say .phrase { margin: 2px 0; color: var(--listen); }
+.sound { font-size: 20px; margin: 0 0 4px; }
+.hear { display: flex; align-items: center; gap: 12px; margin: 14px 0; min-height: 40px; }
+.hear .live { margin: 0; }
+.dot { flex: none; width: 34px; height: 34px; border-radius: 50%; background: var(--line); }
+.dot.speaking { background: radial-gradient(circle, #fff 0 14%, var(--star) 62%); animation: pulse .7s ease-in-out infinite; }
+.dot.listening { background: radial-gradient(circle, #fff 0 14%, var(--listen) 62%); animation: pulse 1.3s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .dot { animation: none !important; } }
+@media (max-width: 420px) { #nav button { font-size: 15px; padding: 8px 2px; } }

@@ -17,7 +17,7 @@ function toast(t) { const e = $("#toast"); e.textContent = t; e.classList.add("o
 
 const TURNS = 8, STORE = "nova-english-v1";
 const DEFAULTS = { level: "beginner", accent: "en-US", voice: "", rate: 0.9, pause: 1800, key: "" };
-let db = { days: {}, fixes: [], set: {} };
+let db = { days: {}, fixes: [], set: {}, beg: {}, name: "" };
 try { db = Object.assign(db, JSON.parse(localStorage.getItem(STORE) || "{}")); } catch { }
 db.set = Object.assign({}, DEFAULTS, db.set);
 const save = () => { try { localStorage.setItem(STORE, JSON.stringify(db)); } catch { } };
@@ -31,10 +31,11 @@ function today() {
   return db.days[k];
 }
 const isFull = d => !!d && d.said >= 4 && d.turns >= TURNS;
+const active = d => !!d && !!(d.turns || d.beg);
 function streak() {
   const d = new Date(); let n = 0;
-  if (!db.days[dayKey(d)]?.turns) d.setDate(d.getDate() - 1);
-  while (db.days[dayKey(d)]?.turns) { n++; d.setDate(d.getDate() - 1); }
+  if (!active(db.days[dayKey(d)])) d.setDate(d.getDate() - 1);
+  while (active(db.days[dayKey(d)])) { n++; d.setDate(d.getDate() - 1); }
   return n;
 }
 
@@ -143,6 +144,7 @@ Answer ONLY with one JSON object, no markdown, keys in this order:
 - "better_bn": natural Bengali meaning of "better", or "".
 - "why_bn": one small tip in very simple Bengali, under 12 words, quoting the English words. Empty when kind is "ok".
 - "reply_bn": natural Bengali meaning of "reply".
+If the learner asks for help or cannot answer ("help me", "I don't know"): kind is "help", "better" is a very easy answer under 8 words to YOUR last question that they can repeat, "why_bn" is empty.
 If the learner writes in Bengali: kind is "translate" and "better" is the English way to say it.
 Example. Learner: "yesterday i go to school"
 {"kind":"wrong","better":"Yesterday, I went to school.","reply":"Nice! What did you do there?","better_bn":"গতকাল আমি স্কুলে গিয়েছিলাম।","why_bn":"গতকালের কথা, তাই 'go' নয়, 'went'।","reply_bn":"দারুণ! সেখানে কী করলেন?"}`;
@@ -264,10 +266,12 @@ async function think(chat, text, bengali, onPart) {
   if (bengali) return { by: "basic", kind: "ok", reply: "Sorry, I need AI for that. Please try it in English.", reply_bn: "এটার জন্য AI লাগবে। ইংরেজিতে চেষ্টা করুন।" };
   const sample = chat.sample; // sample answer to the question the learner has just answered
   if (!chat.left.length) chat.left = MORE_QUESTIONS.map((q, k) => [q, ...MORE_COACH[k]]).sort(() => Math.random() - .5);
-  const fix = await checkShort(text), [q, bn, next] = chat.left.shift();
+  const stuck = words(text).length <= 7 && /\b(help me|i do not know|no idea|i cannot|what (should|do|can) i say)\b/.test(words(text).join(" "));
+  const fix = stuck ? null : await checkShort(text), [q, bn, next] = chat.left.shift();
   chat.sample = next;
   const out = { by: "basic", reply: q, reply_bn: bn };
   if (fix) return { ...out, kind: "wrong", ...fix };
+  if (stuck && sample) return { ...out, kind: "help", better: sample };
   if (sample && words(text).length < 5) return { ...out, kind: "example", better: sample, why_bn: "ছোট উত্তর নয়, পুরো বাক্যে বলুন। এটা একটা নমুনা।" };
   return { ...out, kind: "ok" };
 }
@@ -280,7 +284,7 @@ function go(name, arg) {
   run++; hush(); closeMic(); stayAwake(false); screen = name;
   document.querySelectorAll("#nav button").forEach(b => b.classList.toggle("on", b.dataset.go === (name === "say" ? "home" : name)));
   view.replaceChildren(); scrollTo(0, 0);
-  ({ home, say, talk, progress, settings })[name](arg);
+  ({ home, say, talk, beginner, progress, settings })[name](arg);
 }
 $("#nav").addEventListener("click", e => { const g = e.target.dataset?.go; if (g) go(g); });
 
@@ -300,12 +304,16 @@ function home() {
       h("div", {}, h("b", {}, String(d.fixed || 0)), "sentences fixed")),
     step(1, d.said >= 4, "Listen and repeat", `${Math.min(d.said, 4)} of 4 sentences`, "say"),
     step(2, d.turns >= TURNS, "Talk with Nova", `Give ${TURNS} answers to finish today`, "talk"),
+    h("button", { class: "step", onclick: () => go("beginner") }, h("span", { class: "mark" }, "★"), h("span", {}, h("b", {}, "Beginner"), h("span", { class: "dim small", lang: "bn" }, "একদম নতুন? এখান থেকে শুরু করুন, উত্তর দেখে দেখে বলুন"))),
     isFull(d) ? h("p", { class: "panel" }, "Today's lesson is done. Keep talking if you like. A new topic comes tomorrow.") : null,
     h("h2", {}, "Other topics"),
     h("button", { onclick: () => { list.hidden = !list.hidden; } }, "See all 30 topics"), h("p", {}), list].filter(Boolean));
 }
 
-const words = s => s.toLowerCase().replace(/[’]/g, "'").replace(/[^a-z0-9' ]/g, " ").split(/\s+/).filter(Boolean);
+// "I'm" counts as "I am" and "7" as "seven": speech recognition writes either one.
+const NUMBERS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
+const words = s => s.toLowerCase().replace(/[’]/g, "'").replace(/\bcan't\b/g, "cannot").replace(/\bcan not\b/g, "cannot").replace(/\bwon't\b/g, "will not").replace(/n't\b/g, " not")
+  .replace(/'m\b/g, " am").replace(/'re\b/g, " are").replace(/'ll\b/g, " will").replace(/\b(it|that|what|where|who|he|she|there|here)'s\b/g, "$1 is").replace(/\b\d+\b/g, n => NUMBERS[n] || n).replace(/[^a-z0-9' ]/g, " ").split(/\s+/).filter(Boolean);
 // Marks which target words were heard, in order.
 function match(target, heard) {
   const a = words(target), b = words(heard), m = a.length, n = b.length;
@@ -358,8 +366,108 @@ const COACHING = {
   wrong: ["Good try. It should be:", "ভালো চেষ্টা। এভাবে বলা উচিত ছিল।"],
   natural: ["I understand you. A better way is:", "বুঝেছি। আরও ভালো করে এভাবে বলা যায়।"],
   translate: ["In English, you say:", "ইংরেজিতে এভাবে বলে।"],
+  help: ["No problem. You can say:", "সমস্যা নেই। এভাবে বলতে পারেন।"],
   example: ["Try a full sentence. For example:", "পুরো বাক্যে বলুন। যেমন:"]
 };
+/* Beginner: Nova asks, the answer is on the screen, the learner reads it out loud. No AI and no key needed. */
+const MIC_HELP_BN = {
+  unsupported: "এই ব্রাউজারে মাইক চলে না। Google Chrome-এ খুলুন।",
+  "not-allowed": "মাইক বন্ধ আছে। উপরে ঠিকানার বাঁ পাশের আইকনে চেপে Microphone চালু করুন।",
+  "audio-capture": "মাইক পাওয়া যাচ্ছে না। মাইক লাগানো আছে কিনা দেখুন।",
+  network: "ইন্টারনেট সমস্যা। একটু পরে আবার চেষ্টা করুন।"
+};
+const fillName = s => s.replace(/\{name\}/g, db.name || "Rahul");
+function beginnerDay() {
+  const d = today();
+  if (d.begDay === undefined) { const i = BEGINNER.findIndex((_, k) => !db.beg[k]); d.begDay = i < 0 ? 0 : i; }
+  return d.begDay;
+}
+function beginner(hidden) {
+  const me = run, no = beginnerDay(), L = BEGINNER[no]; let i = 0, tries = 0, round = 0, since = 0, nudge;
+  const days = h("div", { class: "days" }, BEGINNER.map((x, k) => h("button", { class: (k === no ? "on" : "") + (db.beg[k] ? " done" : ""), "aria-label": `Day ${k + 1}: ${x.t}`, onclick: () => { today().begDay = k; save(); go("beginner"); } }, (db.beg[k] ? "✓ " : "") + "Day " + (k + 1))));
+  const box = h("div");
+  view.append(days, h("h1", {}, L.t), h("p", { class: "dim", lang: "bn" }, L.bn), box);
+  const on = days.children[no]; days.scrollLeft = on.offsetLeft - days.offsetLeft - 60;
+
+  function intro() {
+    const name = h("input", { value: db.name || "", placeholder: "Rahul", maxLength: 30, "aria-label": "Your name", oninput: e => { db.name = e.target.value.trim(); save(); } });
+    box.replaceChildren(
+      h("div", { class: "panel", lang: "bn" }, h("p", {}, "Nova একটা সহজ প্রশ্ন করবে। উত্তরটা নিচেই লেখা থাকবে।"), h("p", {}, "আপনি শুধু দেখে দেখে জোরে বলুন। ভুল হলেও সমস্যা নেই।")),
+      h("label", { lang: "bn" }, "আপনার নাম (ইংরেজিতে লিখুন)", name),
+      h("button", { class: "main big", lang: "bn", onclick: () => { stayAwake(true); ask(); } }, "শুরু করুন"));
+  }
+
+  function ask() {
+    const mine = ++round, [q, qBn, a, sound, aBn] = L.q[i].map(fillName); tries = 0; since = Date.now();
+    const alive = () => me === run && mine === round;
+    let turn = 0; // a new turn cancels whatever Nova was doing before
+    const line = h("p", { class: "phrase", lang: "en" }, a), info = h("p", { class: "live", role: "status", lang: "bn" });
+    const answer = h("div", { hidden: !!hidden }, line, h("p", { class: "sound", lang: "bn" }, sound), h("p", { class: "bn", lang: "bn" }, aBn));
+    const show = h("button", { hidden: !hidden, lang: "bn", onclick: reveal }, "উত্তর দেখান");
+    const dot = h("span", { class: "dot" });
+    const btn = (label, fn, cls) => h("button", { class: cls || "", lang: "bn", onclick: fn }, label);
+    function reveal() { answer.hidden = false; show.hidden = true; }
+    function state(cls, text) { dot.className = "dot " + cls; info.textContent = text; }
+
+    async function play(parts) {
+      const t = ++turn; clearTimeout(nudge); closeMic(); state("speaking", "শুনুন…");
+      for (const [text, rate] of parts) { await speak(text, rate); if (!alive() || t !== turn) return; await wait(250); if (!alive() || t !== turn) return; }
+      hear(t);
+    }
+    function hear(t) {
+      state("listening", answer.hidden ? "এবার আপনি উত্তর দিন" : "এবার আপনি দেখে দেখে বলুন");
+      let silent = true;
+      clearTimeout(nudge);
+      // Nobody should get stuck: after a silence Nova says the answer again, slowly.
+      nudge = setTimeout(() => { if (silent && alive() && t === turn && ++tries <= 2) { reveal(); play([[a, 0.6]]); } }, 10000);
+      openMic(db.set.accent, {
+        onText: x => { silent = false; info.textContent = x; },
+        onFail: e => { clearTimeout(nudge); state("", MIC_HELP_BN[e] || MIC_HELP_BN["not-allowed"]); },
+        onTurn: list => { if (alive() && t === turn) judge(list); }
+      });
+    }
+    async function judge(list) {
+      const t = ++turn; clearTimeout(nudge); closeMic();
+      const best = list.map(x => match(a, x)).sort((x, y) => y.score - x.score)[0], good = best.score >= 0.6;
+      reveal();
+      let k = 0;
+      line.replaceChildren(...a.split(" ").map(w => { const n = words(w).length, ok = best.ok.slice(k, k + n).every(Boolean); k += n; return h("span", { class: ok ? "ok" : "no" }, w + " "); }));
+      if (!good && ++tries < 3) {
+        state("speaking", "প্রায় হয়েছে! আবার শুনে বলুন।"); await wait(900);
+        if (alive() && t === turn) play([[a, 0.6]]);
+        return;
+      }
+      state("speaking", good ? "দারুণ! ঠিক বলেছেন।" : "ভালো চেষ্টা! চলুন পরেরটা করি।");
+      const d = today(); if (good) d.beg = (d.beg || 0) + 1;
+      await speak(good ? pick(["Very good!", "Great!", "Well done!"]) : "Good try!", 0.9);
+      if (alive() && t === turn) next();
+    }
+    function next() {
+      turn++; round++; clearTimeout(nudge); hush(); closeMic();
+      today().sec += Math.min(60, (Date.now() - since) / 1000); save();
+      if (i < L.q.length - 1) { i++; ask(); } else finish();
+    }
+    box.replaceChildren(
+      h("p", { class: "dim" }, `${i + 1} / ${L.q.length}`),
+      h("div", { class: "msg ai ask" }, h("span", { class: "dim small" }, "Nova"), h("strong", { lang: "en" }, q), h("div", { class: "bn", lang: "bn" }, qBn)),
+      h("div", { class: "fix say" }, h("span", { class: "dim small", lang: "bn" }, hidden ? "নিজে উত্তর দিন" : "আপনি বলুন"), answer, show),
+      h("div", { class: "hear" }, dot, info),
+      h("div", { class: "row" }, btn("আবার শুনুন", () => { reveal(); play([[a, 0.8]]); }), btn("ধীরে শুনুন", () => { reveal(); play([[a, 0.55]]); }), btn("পরেরটা", next), btn("থামুন", () => go("beginner"))));
+    play(hidden ? [[q, 0.8]] : [[q, 0.8], [a, 0.7]]);
+  }
+
+  function finish() {
+    db.beg[no] = dayKey(); save(); stayAwake(false); closeMic();
+    days.children[no].classList.add("done"); days.children[no].textContent = `✓ Day ${no + 1}`;
+    const nextDay = () => { today().begDay = (no + 1) % BEGINNER.length; save(); go("beginner"); };
+    box.replaceChildren(
+      h("div", { class: "panel", lang: "bn" }, h("h2", { style: "margin-top:0" }, "আজকের পাঠ শেষ!"), h("p", {}, hidden ? "না দেখেই করলেন, দারুণ! কাল নতুন টপিক আসবে।" : "এবার একই প্রশ্নগুলো উত্তর না দেখে চেষ্টা করুন। আটকালে উত্তর দেখা যাবে।")),
+      h("div", { class: "row", lang: "bn" }, h("button", { class: hidden ? "" : "main", onclick: () => go("beginner", true) }, "না দেখে বলি"), h("button", { onclick: () => go("beginner", false) }, "আবার দেখে বলি"), h("button", { onclick: nextDay }, "পরের দিনের পাঠ")));
+    speak("Great job! You finished today's lesson.");
+  }
+  if (hidden === undefined) intro(); else { stayAwake(true); ask(); }
+}
+
 function talk(startNow) {
   const d = today(), L = LESSONS[d.lesson], me = run, no = LESSONS.indexOf(L);
   if (!chat || chat.L !== L) chat = { L, history: [], shown: [], left: basicQuestions(L), sample: COACH[no][0][1], drill: null };
@@ -450,7 +558,7 @@ function talk(startNow) {
     const full = await think(c, text, bengali, take);
     take(full); finish();
     if (m.dead) return;
-    if (a.better && a.kind !== "example") { db.fixes.unshift({ d: dayKey(), was: text, now: a.better, bn: a.better_bn, why: a.why_bn }); db.fixes.length = Math.min(db.fixes.length, 200); save(); }
+    if (a.better && a.kind !== "example" && a.kind !== "help") { db.fixes.unshift({ d: dayKey(), was: text, now: a.better, bn: a.better_bn, why: a.why_bn }); db.fixes.length = Math.min(db.fixes.length, 200); save(); }
     showMode(full.by);
   }
   const coach = f => novaSays([[COACHING[f.a.kind][0]], [f.a.better, Math.min(db.set.rate, 0.8)], ["Now you say it."]]);
@@ -495,7 +603,7 @@ function talk(startNow) {
 function progress() {
   const all = Object.values(db.days), now = new Date(), y = now.getFullYear(), m = now.getMonth();
   const cells = Array(new Date(y, m, 1).getDay()).fill(0).map(() => h("span"));
-  for (let i = 1; i <= new Date(y, m + 1, 0).getDate(); i++) { const d = db.days[dayKey(new Date(y, m, i))]; cells.push(h("i", { class: isFull(d) ? "full" : d?.turns || d?.said ? "some" : "" }, String(i))); }
+  for (let i = 1; i <= new Date(y, m + 1, 0).getDate(); i++) { const d = db.days[dayKey(new Date(y, m, i))]; cells.push(h("i", { class: isFull(d) ? "full" : active(d) || d?.said ? "some" : "" }, String(i))); }
   const stat = (n, t) => h("div", {}, h("b", {}, String(n)), t);
   view.append(h("h1", {}, "Your progress"),
     h("div", { class: "stats" }, stat(streak(), "day streak"), stat(all.filter(isFull).length, "lessons done"), stat(Math.floor(all.reduce((s, d) => s + d.sec, 0) / 60), "total minutes")),
