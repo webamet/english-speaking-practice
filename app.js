@@ -414,14 +414,13 @@ function beginner(hidden) {
       for (const [text, rate] of parts) { await speak(text, rate); if (!alive() || t !== turn) return; await wait(250); if (!alive() || t !== turn) return; }
       hear(t);
     }
-    function hear(t) {
-      state("listening", answer.hidden ? "এবার আপনি উত্তর দিন" : "এবার আপনি দেখে দেখে বলুন");
-      let silent = true;
+    function hear(t, note) {
+      state("listening", note || (answer.hidden ? "এবার আপনি উত্তর দিন" : "এবার আপনি দেখে দেখে বলুন"));
       clearTimeout(nudge);
-      // Nobody should get stuck: after a silence Nova says the answer again, slowly.
-      nudge = setTimeout(() => { if (silent && alive() && t === turn && ++tries <= 2) { reveal(); play([[a, 0.6]]); } }, 10000);
+      // Nobody should get stuck: after a silence, show the answer and point to the listen button.
+      nudge = setTimeout(() => { if (alive() && t === turn) { reveal(); info.textContent = "সময় নিন। উচ্চারণ শুনতে চাইলে “ধীরে শুনুন” চাপুন।"; } }, 10000);
       openMic(db.set.accent, {
-        onText: x => { silent = false; info.textContent = x; },
+        onText: x => { clearTimeout(nudge); info.textContent = x; },
         onFail: e => { clearTimeout(nudge); state("", MIC_HELP_BN[e] || MIC_HELP_BN["not-allowed"]); },
         onTurn: list => { if (alive() && t === turn) judge(list); }
       });
@@ -433,9 +432,7 @@ function beginner(hidden) {
       let k = 0;
       line.replaceChildren(...a.split(" ").map(w => { const n = words(w).length, ok = best.ok.slice(k, k + n).every(Boolean); k += n; return h("span", { class: ok ? "ok" : "no" }, w + " "); }));
       if (!good && ++tries < 3) {
-        state("speaking", "প্রায় হয়েছে! আবার শুনে বলুন।"); await wait(900);
-        if (alive() && t === turn) play([[a, 0.6]]);
-        return;
+        return hear(t, "প্রায় হয়েছে! লাল শব্দগুলো দেখে আবার বলুন।");
       }
       state("speaking", good ? "দারুণ! ঠিক বলেছেন।" : "ভালো চেষ্টা! চলুন পরেরটা করি।");
       const d = today(); if (good) d.beg = (d.beg || 0) + 1;
@@ -453,7 +450,7 @@ function beginner(hidden) {
       h("div", { class: "fix say" }, h("span", { class: "dim small", lang: "bn" }, hidden ? "নিজে উত্তর দিন" : "আপনি বলুন"), answer, show),
       h("div", { class: "hear" }, dot, info),
       h("div", { class: "row" }, btn("আবার শুনুন", () => { reveal(); play([[a, 0.8]]); }), btn("ধীরে শুনুন", () => { reveal(); play([[a, 0.55]]); }), btn("পরেরটা", next), btn("থামুন", () => go("beginner"))));
-    play(hidden ? [[q, 0.8]] : [[q, 0.8], [a, 0.7]]);
+    play([[q, 0.8]]); // the answer is only shown; it is read aloud only when the learner taps a button
   }
 
   function finish() {
