@@ -9,6 +9,6 @@ A free, static web app for Bengali speakers: 30 lessons, listen-and-repeat, and 
 
 How a turn works: you answer, Nova gives the better sentence, you repeat it, then a new question comes.
 
-The Beginner tab needs no key: 30 days of easy questions with the answer, its sound in Bengali letters and its meaning on the screen.
+The Beginner tab needs no key: two parts of 30 days, with the answer, its sound in Bengali letters and its meaning on the screen. A day is passed without looking (4 of 5 right at the first try). Mixed tests of old questions (8 of 10, or 17 of 20 at the end of a part) open the next days; a failed test sends the weak days back.
 
-Files: `beginner.js` (Beginner lessons), `lessons.js` (lessons), `coach.js` (Bengali meanings, sample answers, common mistakes), `app.js` (logic), `style.css` (design).
+Files: `beginner.js` and `beginner2.js` (Beginner Part 1 and 2), `lessons.js` (lessons), `coach.js` (Bengali meanings, sample answers, common mistakes), `app.js` (logic), `style.css` (design).

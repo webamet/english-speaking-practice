@@ -17,7 +17,7 @@ function toast(t) { const e = $("#toast"); e.textContent = t; e.classList.add("o
 
 const TURNS = 8, STORE = "nova-english-v1";
 const DEFAULTS = { level: "beginner", accent: "en-US", voice: "", rate: 0.9, pause: 1800, key: "" };
-let db = { days: {}, fixes: [], set: {}, beg: {}, name: "" };
+let db = { days: {}, fixes: [], set: {}, beg: {}, pass: {}, exam: {}, redo: {}, last: {}, weak: {}, name: "" };
 try { db = Object.assign(db, JSON.parse(localStorage.getItem(STORE) || "{}")); } catch { }
 db.set = Object.assign({}, DEFAULTS, db.set);
 const save = () => { try { localStorage.setItem(STORE, JSON.stringify(db)); } catch { } };
@@ -31,7 +31,7 @@ function today() {
   return db.days[k];
 }
 const isFull = d => !!d && d.said >= 4 && d.turns >= TURNS;
-const active = d => !!d && !!(d.turns || d.beg);
+const active = d => !!d && !!(d.turns || d.beg || d.blindBad);
 function streak() {
   const d = new Date(); let n = 0;
   if (!active(db.days[dayKey(d)])) d.setDate(d.getDate() - 1);
@@ -312,7 +312,7 @@ function home() {
 
 // "I'm" counts as "I am" and "7" as "seven": speech recognition writes either one.
 const NUMBERS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
-const words = s => s.toLowerCase().replace(/[’]/g, "'").replace(/\bcan't\b/g, "cannot").replace(/\bcan not\b/g, "cannot").replace(/\bwon't\b/g, "will not").replace(/n't\b/g, " not")
+const words = s => s.toLowerCase().replace(/[’]/g, "'").replace(/\b(\d+):00\b/g, "$1 o'clock").replace(/\bpractis/g, "practic").replace(/\bfavourite/g, "favorite").replace(/\bok\b/g, "okay").replace(/\bgood bye\b/g, "goodbye").replace(/\beveryday\b/g, "every day").replace(/\bcan't\b/g, "cannot").replace(/\bcan not\b/g, "cannot").replace(/\bwon't\b/g, "will not").replace(/n't\b/g, " not")
   .replace(/'m\b/g, " am").replace(/'re\b/g, " are").replace(/'ll\b/g, " will").replace(/\b(it|that|what|where|who|he|she|there|here)'s\b/g, "$1 is").replace(/\b\d+\b/g, n => NUMBERS[n] || n).replace(/[^a-z0-9' ]/g, " ").split(/\s+/).filter(Boolean);
 // Marks which target words were heard, in order.
 function match(target, heard) {
@@ -377,37 +377,133 @@ const MIC_HELP_BN = {
   network: "ইন্টারনেট সমস্যা। একটু পরে আবার চেষ্টা করুন।"
 };
 const fillName = s => s.replace(/\{name\}/g, db.name || "Rahul");
-function beginnerDay() {
-  const d = today();
-  if (d.begDay === undefined) { const i = BEGINNER.findIndex((_, k) => !db.beg[k]); d.begDay = i < 0 ? 0 : i; }
-  return d.begDay;
-}
-function beginner(hidden) {
-  const me = run, no = beginnerDay(), L = BEGINNER[no]; let i = 0, tries = 0, round = 0, since = 0, nudge;
-  const days = h("div", { class: "days" }, BEGINNER.map((x, k) => h("button", { class: (k === no ? "on" : "") + (db.beg[k] ? " done" : ""), "aria-label": `Day ${k + 1}: ${x.t}`, onclick: () => { today().begDay = k; save(); go("beginner"); } }, (db.beg[k] ? "✓ " : "") + "Day " + (k + 1))));
-  const box = h("div");
-  view.append(days, h("h1", {}, L.t), h("p", { class: "dim", lang: "bn" }, L.bn), box);
-  const on = days.children[no]; days.scrollLeft = on.offsetLeft - days.offsetLeft - 60;
 
-  function intro() {
-    const name = h("input", { value: db.name || "", placeholder: "Rahul", maxLength: 30, "aria-label": "Your name", oninput: e => { db.name = e.target.value.trim(); save(); } });
-    box.replaceChildren(
-      h("div", { class: "panel", lang: "bn" }, h("p", {}, "Nova একটা সহজ প্রশ্ন করবে। উত্তরটা নিচেই লেখা থাকবে।"), h("p", {}, "আপনি শুধু দেখে দেখে জোরে বলুন। ভুল হলেও সমস্যা নেই।")),
-      h("label", { lang: "bn" }, "আপনার নাম (ইংরেজিতে লিখুন)", name),
-      h("button", { class: "main big", lang: "bn", onclick: () => { stayAwake(true); ask(); } }, "শুরু করুন"));
+/* How the course opens: a day is passed only without looking (4 of 5 right at the first try).
+   After the days in CHECKS a mixed test of old questions must be passed too. A failed test sends the weak days back. */
+const PART = 30, DAY_NEED = 4;
+const CHECKS = [3, 7, 10, 14, 18, 21, 25, 30, 33, 37, 40, 44, 48, 51, 55, 60];
+const examSize = c => c % PART ? { n: 10, need: 8 } : { n: 20, need: 17 };
+const redoDays = () => Object.keys(db.redo).map(Number).sort((a, b) => a - b);
+function nextStep() {
+  const redo = redoDays();
+  if (redo.length) return { type: "redo", k: redo[0], days: redo };
+  for (let k = 0; k < BEGINNER.length; k++) {
+    if (!db.pass[k]) return { type: db.beg[k] ? "blind" : "look", k, days: [k] };
+    if (CHECKS.includes(k + 1) && !db.exam[k + 1]) return { type: "exam", k, c: k + 1 };
   }
+  return { type: "end", k: BEGINNER.length - 1 };
+}
+const isOpen = k => !!(db.beg[k] || db.pass[k]) || (nextStep().type !== "redo" && k <= nextStep().k);
+const learned = () => BEGINNER.map((_, k) => k).filter(k => db.beg[k]);
+const passedIn = p => BEGINNER.filter((_, k) => Math.floor(k / PART) === p && db.pass[k]).length;
+const dayNames = list => list.map(k => k + 1).join(", ");
+const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+const percent = (ok, bad) => ok + bad ? Math.round(100 * ok / (ok + bad)) : 0;
+
+// What Nova tells the learner to do now, and the button for it.
+function advice() {
+  const s = nextStep();
+  if (s.type === "redo") return { text: `এখনো পুরোপুরি তৈরি হননি। আগে পুরোনো পাঠে ফিরে যান: Day ${dayNames(s.days)}। আরও ${s.days.length} দিনের পাঠ পাস করলে আবার পরীক্ষা, তারপর নতুন পাঠ খুলবে।`, label: `Day ${s.k + 1} আবার করি`, run: () => go("beginner", { mode: "look", days: [s.k] }), more: ["সবগুলো না দেখে বলি", () => go("beginner", { mode: "blind", days: s.days })] };
+  if (s.type === "look") return { text: `Day ${s.k + 1}: প্রথমে উত্তর দেখে দেখে বলুন, তারপর না দেখে।`, label: `Day ${s.k + 1} শুরু করি`, run: () => go("beginner", { mode: "look", days: [s.k] }) };
+  if (s.type === "blind") {
+    const last = db.last[s.k];
+    return { text: (last !== undefined ? `Day ${s.k + 1}-এ না দেখে ৫টার মধ্যে ${last}টা ঠিক হয়েছে। ` : `Day ${s.k + 1} দেখে বলা হয়েছে। `) + `এবার না দেখে অন্তত ${DAY_NEED}টা ঠিক বললে পরের ধাপ খুলবে।`, label: `Day ${s.k + 1} না দেখে বলি`, run: () => go("beginner", { mode: "blind", days: s.days }), more: ["আগে দেখে বলি", () => go("beginner", { mode: "look", days: s.days })] };
+  }
+  if (s.type === "exam") {
+    const { n, need } = examSize(s.c);
+    return { text: `Day ${s.c} পর্যন্ত হয়েছে। এবার পরীক্ষা: পুরোনো পাঠ থেকে ঘুরিয়ে ফিরিয়ে ${n}টা প্রশ্ন, না দেখে। ${need}টা ঠিক হলে ${s.c === PART ? "Part 2 খুলবে" : s.c === BEGINNER.length ? "কোর্স শেষ" : "নতুন পাঠ খুলবে"}।`, label: "পরীক্ষা দিই", run: () => go("beginner", { mode: "exam", c: s.c }), more: s.c > 1 ? ["আগে ঝালিয়ে নিই", () => go("beginner", { mode: "blind", days: BEGINNER.map((_, k) => k).slice(Math.max(0, s.c - 5), s.c) })] : null };
+  }
+  return { text: "দুটো Part-ই পাস করেছেন! এবার Talk-এ গিয়ে Nova-র সাথে খোলা কথা বলুন। মাঝে মাঝে এখানে এসে না দেখে ঝালিয়ে নিন।", label: "Talk-এ যাই", run: () => go("talk") };
+}
+function advicePanel() {
+  const a = advice();
+  return h("div", { class: "panel", lang: "bn" }, h("p", {}, a.text),
+    h("div", { class: "row" }, h("button", { class: "main", onclick: a.run }, a.label), a.more ? h("button", { onclick: a.more[1] }, a.more[0]) : null));
+}
+
+// Strict check. The learner's own name and a missing Yes/No are forgiven, a missing or extra "not" is not.
+function grade(row, list) {
+  const a = fillName(row[2]), target = words(a), own = new Set(row[2].includes("{name}") ? words(db.name || "Rahul") : []);
+  const NO = /^(not|cannot|never)$/, YES = /^(yes|no)$/;
+  return list.map(x => {
+    const heard = words(x), { ok } = match(a, x);
+    target.forEach((w, i) => { if (own.has(w)) ok[i] = true; });
+    if (YES.test(target[0]) && !heard.some(w => YES.test(w))) ok[0] = true;
+    const flip = target.some(w => NO.test(w)) !== heard.some(w => NO.test(w));
+    return { ok, flip, score: flip ? 0 : ok.filter(Boolean).length / ok.length };
+  }).sort((x, y) => y.score - x.score)[0];
+}
+
+// Old questions in random order. Ones that went wrong before come more often, and no day takes over the test.
+function examItems(c) {
+  const { n } = examSize(c), cap = Math.ceil(n / c) + 1, used = {};
+  const pool = BEGINNER.slice(0, c).flatMap((L, k) => L.q.map((_, j) => ({ k, j, w: Math.random() + 0.3 * Math.min(2, db.weak[`${k}-${j}`] || 0) })));
+  return pool.sort((x, y) => y.w - x.w).filter(x => (used[x.k] = (used[x.k] || 0) + 1) <= cap).slice(0, n).sort(() => Math.random() - 0.5);
+}
+
+let begDay = null; // the day chosen on the Beginner screen
+function beginner(session) { if (session) drill(session); else beginnerHome(); }
+
+function beginnerHome() {
+  const step = nextStep(), no = begDay !== null && isOpen(begDay) ? begDay : step.k, L = BEGINNER[no], part = Math.floor(no / PART), part2 = isOpen(PART);
+  const pick2 = k => () => { if (isOpen(k)) { begDay = k; go("beginner"); } else toast(k >= PART && !part2 ? "আগে Part 1-এর শেষ পরীক্ষা পাস করুন।" : "এটা এখনো বন্ধ। আগে আগের পাঠ পাস করুন।"); };
+  const days = h("div", { class: "days" }, BEGINNER.slice(part * PART, (part + 1) * PART).map((x, i) => {
+    const k = part * PART + i, open = isOpen(k);
+    return h("button", { class: (k === no ? "on" : "") + (db.pass[k] ? " done" : "") + (open ? "" : " shut"), "aria-label": `Day ${k + 1}: ${x.t}${db.pass[k] ? ", passed" : open ? "" : ", locked"}`, onclick: pick2(k) }, (db.pass[k] ? "✓ " : open ? "" : "🔒 ") + "Day " + (k + 1));
+  }));
+  const seen = learned(), name = h("input", { value: db.name || "", placeholder: "Rahul", maxLength: 30, "aria-label": "Your name", oninput: e => { db.name = e.target.value.trim(); save(); } });
+  const choose = (label, value) => h("select", { "aria-label": label }, seen.map(k => h("option", { value: k, selected: k === value }, "Day " + (k + 1))));
+  const from = choose("From day", seen[0]), to = choose("To day", seen[seen.length - 1]);
+  view.append(
+    h("div", { class: "row parts" }, h("button", { class: part ? "" : "on", onclick: pick2(part ? 0 : no) }, "Part 1"), h("button", { class: part ? "on" : part2 ? "" : "shut", onclick: pick2(part ? no : PART) }, (part2 ? "" : "🔒 ") + "Part 2")),
+    h("label", { class: "bar", lang: "bn" }, `${passedIn(part)} / ${PART} দিন পাস`, h("progress", { max: PART, value: passedIn(part) })),
+    advicePanel(), days,
+    h("h1", {}, L.t), h("p", { class: "dim", lang: "bn" }, L.bn + (db.pass[no] ? " (পাস)" : "")),
+    h("div", { class: "row", lang: "bn" }, h("button", { onclick: () => go("beginner", { mode: "look", days: [no] }) }, "দেখে বলি"), h("button", { onclick: () => go("beginner", { mode: "blind", days: [no] }) }, "না দেখে বলি")),
+    h("h2", { lang: "bn" }, "অনেক দিন একসাথে, না দেখে"),
+    seen.length ? h("div", { class: "panel", lang: "bn" }, h("p", {}, "কোন দিন থেকে কোন দিন, বেছে নিন। Nova শুধু প্রশ্ন করবে, উত্তর আপনি বলবেন।"),
+      h("div", { class: "range" }, from, h("span", {}, "থেকে"), to),
+      h("button", { class: "main", onclick: () => { const [a, b] = [Number(from.value), Number(to.value)].sort((x, y) => x - y); go("beginner", { mode: "blind", days: seen.filter(k => k >= a && k <= b) }); } }, "না দেখে শুরু করি"))
+      : h("p", { class: "dim", lang: "bn" }, "Day 1 একবার দেখে বললেই এটা চালু হবে।"),
+    h("label", { lang: "bn", style: "margin-top:24px" }, "আপনার নাম (ইংরেজিতে লিখুন)", name));
+  const on = days.children[no - part * PART]; days.scrollLeft = on.offsetLeft - days.offsetLeft - 60;
+}
+
+/* One practice session. mode: look (answer on screen), blind (answer hidden), exam (hidden, mixed old questions). */
+function drill({ mode, days, c }) {
+  const me = run, hidden = mode !== "look", began = Date.now();
+  const items = mode === "exam" ? examItems(c) : days.flatMap(k => BEGINNER[k].q.map((_, j) => ({ k, j })));
+  const results = []; let i = 0, round = 0, since = 0, nudge, micBroken = false;
+  const box = h("div"), time = h("b", {}, "0:00"), right = h("b", { class: "good" }, "0"), wrong = h("b", { class: "bad" }, "0");
+  view.append(h("div", { class: "row score", lang: "bn" }, h("span", {}, "সময় ", time), h("span", {}, "ঠিক ", right), h("span", {}, "ভুল ", wrong)), box);
+  const tick = setInterval(() => { if (me !== run) clearInterval(tick); else time.textContent = clock((Date.now() - began) / 1000); }, 1000);
+  stayAwake(true); ask();
 
   function ask() {
-    const mine = ++round, [q, qBn, a, sound, aBn] = L.q[i].map(fillName); tries = 0; since = Date.now();
+    const mine = ++round, { k, j } = items[i], row = BEGINNER[k].q[j], [q, qBn, a, sound, aBn] = row.map(fillName);
     const alive = () => me === run && mine === round;
-    let turn = 0; // a new turn cancels whatever Nova was doing before
+    let turn = 0, tries = 0, first = null; since = Date.now(); // a new turn cancels whatever Nova was doing before
     const line = h("p", { class: "phrase", lang: "en" }, a), info = h("p", { class: "live", role: "status", lang: "bn" });
-    const answer = h("div", { hidden: !!hidden }, line, h("p", { class: "sound", lang: "bn" }, sound), h("p", { class: "bn", lang: "bn" }, aBn));
-    const show = h("button", { hidden: !hidden, lang: "bn", onclick: reveal }, "উত্তর দেখান");
+    const answer = h("div", { hidden }, line, h("p", { class: "sound", lang: "bn" }, sound));
+    const show = h("button", { hidden: !hidden, lang: "bn", onclick: () => { reveal(); if (dot.classList.contains("listening")) info.textContent = "এবার দেখে একবার বলুন।"; } }, "উত্তর দেখান");
     const dot = h("span", { class: "dot" });
-    const btn = (label, fn, cls) => h("button", { class: cls || "", lang: "bn", onclick: fn }, label);
-    function reveal() { answer.hidden = false; show.hidden = true; }
+    const btn = (label, fn) => h("button", { lang: "bn", onclick: fn }, label);
     function state(cls, text) { dot.className = "dot " + cls; info.textContent = text; }
+    // Only the first try counts. Seeing or hearing the answer first counts as wrong.
+    function count(good) {
+      if (first !== null) return;
+      first = good;
+      const d = today(), id = `${k}-${j}`;
+      results.push({ k, j, good });
+      right.textContent = results.filter(r => r.good).length; wrong.textContent = results.filter(r => !r.good).length;
+      if (good) d.beg = (d.beg || 0) + 1;
+      if (hidden) {
+        if (good) { d.blindOk = (d.blindOk || 0) + 1; if (db.weak[id] && !--db.weak[id]) delete db.weak[id]; }
+        else { d.blindBad = (d.blindBad || 0) + 1; db.weak[id] = Math.min(3, (db.weak[id] || 0) + 1); }
+      }
+      save();
+    }
+    function reveal() { if (hidden && answer.hidden && !micBroken) count(false); answer.hidden = false; show.hidden = true; }
 
     async function play(parts) {
       const t = ++turn; clearTimeout(nudge); closeMic(); state("speaking", "শুনুন…");
@@ -418,51 +514,88 @@ function beginner(hidden) {
       state("listening", note || (answer.hidden ? "এবার আপনি উত্তর দিন" : "এবার আপনি দেখে দেখে বলুন"));
       clearTimeout(nudge);
       // Nobody should get stuck: after a silence, show the answer and point to the listen button.
-      nudge = setTimeout(() => { if (alive() && t === turn) { reveal(); info.textContent = "সময় নিন। উচ্চারণ শুনতে চাইলে “ধীরে শুনুন” চাপুন।"; } }, 10000);
+      nudge = setTimeout(() => { if (alive() && t === turn) { reveal(); info.textContent = "সময় নিন, দেখে বলুন। উচ্চারণ শুনতে “ধীরে শুনুন” চাপুন।"; } }, hidden ? 15000 : 10000);
       openMic(db.set.accent, {
         onText: x => { clearTimeout(nudge); info.textContent = x; },
-        onFail: e => { clearTimeout(nudge); state("", MIC_HELP_BN[e] || MIC_HELP_BN["not-allowed"]); },
+        onFail: e => { clearTimeout(nudge); micBroken = true; state("", MIC_HELP_BN[e] || MIC_HELP_BN["not-allowed"]); },
         onTurn: list => { if (alive() && t === turn) judge(list); }
       });
     }
     async function judge(list) {
-      const t = ++turn; clearTimeout(nudge); closeMic();
-      const best = list.map(x => match(a, x)).sort((x, y) => y.score - x.score)[0], good = best.score >= 0.6;
-      reveal();
-      let k = 0;
-      line.replaceChildren(...a.split(" ").map(w => { const n = words(w).length, ok = best.ok.slice(k, k + n).every(Boolean); k += n; return h("span", { class: ok ? "ok" : "no" }, w + " "); }));
-      if (!good && ++tries < 3) {
-        return hear(t, "প্রায় হয়েছে! লাল শব্দগুলো দেখে আবার বলুন।");
-      }
+      const t = ++turn; clearTimeout(nudge); closeMic(); micBroken = false;
+      const best = grade(row, list), good = best.score >= (hidden ? 0.8 : 0.6);
+      count(good); reveal();
+      let n = 0;
+      line.replaceChildren(...a.split(" ").map(w => { const len = words(w).length, ok = best.ok.slice(n, n + len).every(Boolean); n += len; return h("span", { class: ok ? "ok" : "no" }, w + " "); }));
+      if (!good && ++tries < 3) return hear(t, best.flip ? "“not” শব্দটা খেয়াল করুন। আবার বলুন।" : hidden ? "এটা ভুল ধরা হলো। এবার দেখে ঠিকটা বলুন।" : "প্রায় হয়েছে! লাল শব্দগুলো দেখে আবার বলুন।");
       state("speaking", good ? "দারুণ! ঠিক বলেছেন।" : "ভালো চেষ্টা! চলুন পরেরটা করি।");
-      const d = today(); if (good) d.beg = (d.beg || 0) + 1;
       await speak(good ? pick(["Very good!", "Great!", "Well done!"]) : "Good try!", 0.9);
       if (alive() && t === turn) next();
     }
     function next() {
+      if (first === null && hidden && !micBroken) count(false); // skipped
       turn++; round++; clearTimeout(nudge); hush(); closeMic();
-      today().sec += Math.min(60, (Date.now() - since) / 1000); save();
-      if (i < L.q.length - 1) { i++; ask(); } else finish();
+      const d = today(), sec = Math.min(60, (Date.now() - since) / 1000);
+      d.sec += sec; d.begSec = (d.begSec || 0) + sec; save();
+      if (i < items.length - 1) { i++; ask(); } else finish();
     }
     box.replaceChildren(
-      h("p", { class: "dim" }, `${i + 1} / ${L.q.length}`),
+      h("p", { class: "dim" }, `${mode === "exam" ? "Test" : "Day " + (k + 1)}: ${i + 1} / ${items.length}`),
       h("div", { class: "msg ai ask" }, h("span", { class: "dim small" }, "Nova"), h("strong", { lang: "en" }, q), h("div", { class: "bn", lang: "bn" }, qBn)),
-      h("div", { class: "fix say" }, h("span", { class: "dim small", lang: "bn" }, hidden ? "নিজে উত্তর দিন" : "আপনি বলুন"), answer, show),
+      h("div", { class: "fix say" }, h("span", { class: "dim small", lang: "bn" }, hidden ? "ইংরেজিতে বলুন" : "আপনি বলুন"), answer, h("p", { class: "bn", lang: "bn" }, aBn), show),
       h("div", { class: "hear" }, dot, info),
-      h("div", { class: "row" }, btn("আবার শুনুন", () => { reveal(); play([[a, 0.8]]); }), btn("ধীরে শুনুন", () => { reveal(); play([[a, 0.55]]); }), btn("পরেরটা", next), btn("থামুন", () => go("beginner"))));
+      h("div", { class: "row" }, hidden ? btn("প্রশ্নটা আবার", () => play([[q, 0.8]])) : btn("আবার শুনুন", () => play([[a, 0.8]])), btn(hidden ? "উত্তর শুনুন" : "ধীরে শুনুন", () => { reveal(); play([[a, 0.55]]); }), btn("পরেরটা", next), btn("থামুন", () => go("beginner"))));
     play([[q, 0.8]]); // the answer is only shown; it is read aloud only when the learner taps a button
   }
 
   function finish() {
-    db.beg[no] = dayKey(); save(); stayAwake(false); closeMic();
-    days.children[no].classList.add("done"); days.children[no].textContent = `✓ Day ${no + 1}`;
-    const nextDay = () => { today().begDay = (no + 1) % BEGINNER.length; save(); go("beginner"); };
+    clearInterval(tick); closeMic(); stayAwake(false);
+    const ok = results.filter(r => r.good).length, spent = clock((Date.now() - began) / 1000), out = [];
+    let good = true;
+    if (mode === "look") { for (const k of days) db.beg[k] = dayKey(); out.push(h("h2", {}, "দেখে বলা শেষ!"), h("p", {}, "এবার উত্তর না দেখে একই প্রশ্নগুলো করুন।")); }
+    else if (results.length < items.length) { good = false; out.push(h("h2", {}, "হিসাব করা গেল না"), h("p", {}, "মাইক কাজ করেনি, তাই নম্বর দেওয়া হয়নি। মাইক চালু করে আবার করুন।")); }
+    else if (mode === "exam") {
+      const { need } = examSize(c); good = ok >= need;
+      if (good) db.exam[c] = dayKey();
+      else for (const r of results) if (!r.good) { db.redo[r.k] = 1; delete db.pass[r.k]; }
+      out.push(h("h2", {}, good ? "পরীক্ষায় পাস!" : "এবার হয়নি"), h("p", {}, `${items.length}টার মধ্যে ${ok}টা ঠিক। পাস করতে লাগে ${need}টা।`));
+    } else {
+      out.push(h("h2", {}, `${items.length}টার মধ্যে ${ok}টা ঠিক`));
+      for (const k of days) {
+        const n = results.filter(r => r.k === k && r.good).length; db.last[k] = n;
+        if (n >= DAY_NEED) { db.beg[k] = db.beg[k] || dayKey(); db.pass[k] = dayKey(); delete db.redo[k]; } else good = false;
+        out.push(h("p", { class: n >= DAY_NEED ? "good" : "bad" }, `Day ${k + 1}: ${n} / 5 ${n >= DAY_NEED ? "পাস" : "আবার করতে হবে"}`));
+      }
+    }
+    save(); begDay = null;
+    const missed = hidden ? results.filter(r => !r.good) : [];
     box.replaceChildren(
-      h("div", { class: "panel", lang: "bn" }, h("h2", { style: "margin-top:0" }, "আজকের পাঠ শেষ!"), h("p", {}, hidden ? "না দেখেই করলেন, দারুণ! কাল নতুন টপিক আসবে।" : "এবার একই প্রশ্নগুলো উত্তর না দেখে চেষ্টা করুন। আটকালে উত্তর দেখা যাবে।")),
-      h("div", { class: "row", lang: "bn" }, h("button", { class: hidden ? "" : "main", onclick: () => go("beginner", true) }, "না দেখে বলি"), h("button", { onclick: () => go("beginner", false) }, "আবার দেখে বলি"), h("button", { onclick: nextDay }, "পরের দিনের পাঠ")));
-    speak("Great job! You finished today's lesson.");
+      h("div", { class: "panel result", lang: "bn" }, out, h("p", { class: "dim" }, `সময় লেগেছে ${spent}`)),
+      h("h2", { lang: "bn" }, "এখন কী করবেন"), advicePanel(),
+      ...(missed.length ? [h("h2", { lang: "bn" }, "এগুলো ভুল হয়েছে"), ...missed.map(r => { const x = BEGINNER[r.k].q[r.j].map(fillName); return h("div", { class: "panel" }, h("div", { class: "dim" }, `Day ${r.k + 1}: ${x[0]}`), h("b", {}, x[2]), h("div", { class: "bn", lang: "bn" }, x[3]), h("p", {}), h("button", { lang: "bn", onclick: () => speak(x[2], 0.7) }, "শুনুন")); })] : []));
+    scrollTo(0, 0);
+    speak(mode === "look" ? "Good job! Now try without looking." : good ? "Excellent! You passed." : "Not yet. Let's practise again.");
   }
-  if (hidden === undefined) intro(); else { stayAwake(true); ask(); }
+}
+
+// Beginner numbers for the Progress screen.
+function beginnerProgress() {
+  const used = Object.entries(db.days).filter(([, d]) => d.begSec || d.beg || d.blindOk || d.blindBad).sort(([a], [b]) => b.localeCompare(a));
+  if (!used.length) return [];
+  const sum = (list, key) => list.reduce((s, [, d]) => s + (d[key] || 0), 0), rate = list => percent(sum(list, "blindOk"), sum(list, "blindBad"));
+  const tested = used.filter(([, d]) => d.blindOk || d.blindBad), now = rate(tested.slice(0, 3)), before = rate(tested.slice(3, 10));
+  const weakDays = [...new Set(Object.keys(db.weak).map(id => Number(id.split("-")[0])))].sort((a, b) => a - b);
+  const verdict = !tested.length ? "এখনো না দেখে বলা হয়নি। না দেখে বললে তবেই আসল উন্নতি বোঝা যাবে।"
+    : tested.length > 3 ? (now > before + 3 ? `উন্নতি হচ্ছে: আগে ${before}% ঠিক হতো, এখন ${now}%।` : now < before - 3 ? `একটু পিছিয়েছেন: আগে ${before}% ঠিক হতো, এখন ${now}%। পুরোনো পাঠ ঝালিয়ে নিন।` : `আগের মতোই আছে: ${now}% ঠিক।`)
+    : `না দেখে ${now}% ঠিক হচ্ছে। ${now >= 80 ? "ভালো চলছে।" : "৮০% হওয়া দরকার, আরও অভ্যাস করুন।"}`;
+  const stat = (n, t) => h("div", {}, h("b", {}, String(n)), t);
+  const parts = [0, 1].filter(p => !p || isOpen(PART));
+  return [h("h2", {}, "Beginner"),
+    h("div", { class: "stats", lang: "bn" }, stat(clock(today().begSec || 0), "আজকের সময়"), stat(clock(sum(used, "begSec")), "মোট সময়"), stat(sum(used, "blindOk"), "না দেখে ঠিক"), stat(sum(used, "blindBad"), "না দেখে ভুল")),
+    ...parts.map(p => h("label", { class: "bar", lang: "bn" }, `Part ${p + 1}: ${passedIn(p)} / ${PART} দিন পাস`, h("progress", { max: PART, value: passedIn(p) }))),
+    h("p", { lang: "bn" }, verdict), weakDays.length ? h("p", { lang: "bn", class: "bad" }, `দুর্বল পাঠ: Day ${dayNames(weakDays)}`) : null, advicePanel(),
+    h("table", { lang: "bn" }, h("tr", {}, ["তারিখ", "সময়", "ঠিক", "ভুল", "%"].map(t => h("th", {}, t))),
+      used.slice(0, 10).map(([day, d]) => h("tr", {}, [day.slice(8) + "/" + day.slice(5, 7), clock(d.begSec || 0), d.blindOk || 0, d.blindBad || 0, d.blindOk || d.blindBad ? percent(d.blindOk || 0, d.blindBad || 0) + "%" : "-"].map(t => h("td", {}, String(t))))))].filter(Boolean);
 }
 
 function talk(startNow) {
@@ -604,6 +737,7 @@ function progress() {
   const stat = (n, t) => h("div", {}, h("b", {}, String(n)), t);
   view.append(h("h1", {}, "Your progress"),
     h("div", { class: "stats" }, stat(streak(), "day streak"), stat(all.filter(isFull).length, "lessons done"), stat(Math.floor(all.reduce((s, d) => s + d.sec, 0) / 60), "total minutes")),
+    ...beginnerProgress(),
     h("h2", {}, now.toLocaleDateString("en-US", { month: "long", year: "numeric" })), h("div", { class: "cal" }, cells),
     h("h2", {}, "My mistakes"),
     ...(db.fixes.length ? db.fixes.slice(0, 40).map(f => h("div", { class: "panel" }, h("div", { class: "dim" }, f.was), h("b", {}, f.now), f.bn ? h("div", { class: "bn", lang: "bn" }, f.bn) : null, f.why ? h("div", { class: "small" }, f.why) : null, h("p", {}), h("button", { onclick: () => speak(f.now, 0.8) }, "Listen")))
